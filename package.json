@@ -1,0 +1,26 @@
+{
+  "name": "krishihaat-server",
+  "version": "0.1.0",
+  "private": true,
+  "main": "dist/server.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "dev": "npm run build && npm start",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint \"src/**/*.ts\""
+  },
+  "dependencies": {
+    "express": "4.21.2",
+    "mongoose": "8.24.15",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/express": "4.17.25",
+    "@types/node": "22.20.8",
+    "@typescript-eslint/eslint-plugin": "8.76.0",
+    "@typescript-eslint/parser": "8.76.0",
+    "eslint": "8.57.1",
+    "typescript": "5.9.3"
+  }
+}
