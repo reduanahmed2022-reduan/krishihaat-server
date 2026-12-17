@@ -1,5 +1,6 @@
 import { betterAuth } from 'better-auth';
 import { mongodbAdapter } from 'better-auth/adapters/mongodb';
+import { createAuthMiddleware } from 'better-auth/api';
 import { jwt } from 'better-auth/plugins';
 import mongoose from 'mongoose';
 
@@ -130,6 +131,26 @@ export function buildAuth() {
       },
     },
     plugins: [jwt()],
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== '/sign-up/email') return undefined;
+
+        const password = (ctx.body as Record<string, unknown> | undefined)?.password;
+        if (typeof password !== 'string') return undefined;
+
+        if (!/[A-Z]/.test(password) || !/[a-z]/.test(password)) {
+          return ctx.json(
+            {
+              success: false,
+              message: 'Password must contain at least one uppercase letter and one lowercase letter.',
+            },
+            { status: 400 },
+          );
+        }
+
+        return undefined;
+      }),
+    },
   });
 }
 
