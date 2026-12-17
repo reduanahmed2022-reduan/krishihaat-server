@@ -5,6 +5,8 @@ import type { Auth } from './config/auth';
 import { corsMiddleware } from './middlewares/cors';
 import { errorHandler } from './middlewares/errorHandler';
 import { notFound } from './middlewares/notFound';
+import { createVerifyToken } from './middlewares/verifyToken';
+import { createUserRouter } from './modules/user/user.route';
 
 export function createApp(auth: Auth): Express {
   const app = express();
@@ -26,7 +28,10 @@ export function createApp(auth: Auth): Express {
     });
   };
 
+  const verifyToken = createVerifyToken(auth);
+
   app.get('/api/health', healthCheck);
+  app.use('/api/users', createUserRouter(verifyToken));
 
   app.use(notFound);
   app.use(errorHandler);
