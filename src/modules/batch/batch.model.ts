@@ -95,7 +95,6 @@ const batchSchema = new Schema(
         message: 'Invalid batch status',
       },
       default: BATCH_STATUSES.open,
-      index: true,
     },
     operatorName: {
       type: String,
@@ -120,6 +119,10 @@ const batchSchema = new Schema(
     versionKey: false,
   },
 );
+
+batchSchema.index({ status: 1, harvestDate: 1 });
+batchSchema.index({ category: 1 });
+batchSchema.index({ district: 1 });
 
 export type Batch = InferSchemaType<typeof batchSchema> & { cropId: Types.ObjectId };
 export type BatchDocument = HydratedDocument<Batch>;

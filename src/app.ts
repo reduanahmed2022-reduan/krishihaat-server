@@ -6,6 +6,7 @@ import { corsMiddleware } from './middlewares/cors';
 import { errorHandler } from './middlewares/errorHandler';
 import { notFound } from './middlewares/notFound';
 import { createVerifyToken } from './middlewares/verifyToken';
+import { createBatchRouter } from './modules/batch/batch.route';
 import { createCropRouter } from './modules/crop/crop.route';
 import { createUserRouter } from './modules/user/user.route';
 
@@ -35,6 +36,7 @@ export function createApp(auth: Auth): Express {
 
   app.get('/api/health', healthCheck);
   app.use('/api/crops', createCropRouter(verifyToken));
+  app.use('/api/batches', createBatchRouter());
   app.use('/api/users', createUserRouter(verifyToken));
 
   app.use(notFound);
