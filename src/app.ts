@@ -1,14 +1,20 @@
 import express, { type Express, type RequestHandler } from 'express';
+import { toNodeHandler } from 'better-auth/node';
 
+import type { Auth } from './config/auth';
 import { corsMiddleware } from './middlewares/cors';
 import { errorHandler } from './middlewares/errorHandler';
 import { notFound } from './middlewares/notFound';
 
-export function createApp(): Express {
+export function createApp(auth: Auth): Express {
   const app = express();
 
   app.disable('x-powered-by');
   app.use(corsMiddleware);
+
+  // BetterAuth handler must be mounted before express.json() so it can read the raw request body.
+  app.all('/api/auth/*', toNodeHandler(auth));
+
   app.use(express.json({ limit: '1mb' }));
 
   const healthCheck: RequestHandler = (_req, res) => {
@@ -21,6 +27,7 @@ export function createApp(): Express {
   };
 
   app.get('/api/health', healthCheck);
+
   app.use(notFound);
   app.use(errorHandler);
 
