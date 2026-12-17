@@ -3,9 +3,11 @@ import { mongodbAdapter } from 'better-auth/adapters/mongodb';
 import { jwt } from 'better-auth/plugins';
 import mongoose from 'mongoose';
 
+import { DISTRICTS } from '../utils/districts';
 import { env } from './env';
 
 const ALLOWED_SIGNUP_ROLES = new Set(['user', 'operator']);
+const ALLOWED_DISTRICTS = new Set<string>(DISTRICTS);
 
 function normalizeSignupRole(value: unknown): 'user' | 'operator' {
   return typeof value === 'string' && ALLOWED_SIGNUP_ROLES.has(value)
@@ -83,17 +85,33 @@ export function buildAuth() {
     databaseHooks: {
       user: {
         create: {
-          before: (user) => {
+          before: (user, context) => {
             const role = normalizeSignupRole((user as Record<string, unknown>).role);
+            const phone = normalizeOptionalString((user as Record<string, unknown>).phone);
+            const district = normalizeOptionalString((user as Record<string, unknown>).district);
+            const address = normalizeOptionalString((user as Record<string, unknown>).address);
             const farmName = role === 'operator' ? normalizeOptionalString((user as Record<string, unknown>).farmName) : '';
+
+            const isEmailSignup = context?.path === '/sign-up/email';
+            if (isEmailSignup) {
+              if (!phone) {
+                throw new Error('Phone number is required.');
+              }
+              if (!district || !ALLOWED_DISTRICTS.has(district)) {
+                throw new Error('A valid district is required.');
+              }
+              if (role === 'operator' && !farmName) {
+                throw new Error('Farm name is required for operator registration.');
+              }
+            }
 
             return Promise.resolve({
               data: {
                 ...user,
                 role,
-                phone: normalizeOptionalString((user as Record<string, unknown>).phone),
-                district: normalizeOptionalString((user as Record<string, unknown>).district),
-                address: normalizeOptionalString((user as Record<string, unknown>).address),
+                phone,
+                district,
+                address,
                 farmName,
                 isVerified: false,
               },
