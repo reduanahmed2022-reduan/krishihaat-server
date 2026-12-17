@@ -4,21 +4,19 @@ import { ApiError } from '../../utils/ApiError';
 import { getCurrentUserProfile, updateCurrentUserProfile } from './user.service';
 import { updateProfileSchema } from './user.validation';
 
-export const getMe: RequestHandler = async (req, res, next) => {
-  try {
+export const getMe: RequestHandler = (req, res, next) => {
+  void (async () => {
     if (!req.authUser) {
       throw ApiError.unauthorized('Authentication is required.');
     }
 
     const user = await getCurrentUserProfile(req.authUser.id);
     res.status(200).json({ success: true, data: user });
-  } catch (error) {
-    next(error);
-  }
+  })().catch(next);
 };
 
-export const patchMe: RequestHandler = async (req, res, next) => {
-  try {
+export const patchMe: RequestHandler = (req, res, next) => {
+  void (async () => {
     if (!req.authUser) {
       throw ApiError.unauthorized('Authentication is required.');
     }
@@ -31,7 +29,5 @@ export const patchMe: RequestHandler = async (req, res, next) => {
 
     const user = await updateCurrentUserProfile(req.authUser, parsed.data);
     res.status(200).json({ success: true, data: user });
-  } catch (error) {
-    next(error);
-  }
+  })().catch(next);
 };

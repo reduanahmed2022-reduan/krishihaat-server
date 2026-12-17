@@ -83,11 +83,11 @@ export function buildAuth() {
     databaseHooks: {
       user: {
         create: {
-          before: async (user) => {
+          before: (user) => {
             const role = normalizeSignupRole((user as Record<string, unknown>).role);
             const farmName = role === 'operator' ? normalizeOptionalString((user as Record<string, unknown>).farmName) : '';
 
-            return {
+            return Promise.resolve({
               data: {
                 ...user,
                 role,
@@ -97,16 +97,16 @@ export function buildAuth() {
                 farmName,
                 isVerified: false,
               },
-            };
+            });
           },
         },
         update: {
-          before: async (user) => {
+          before: (user) => {
             const next = { ...(user as Record<string, unknown>) };
             delete next.role;
             delete next.isVerified;
             delete next.email;
-            return { data: next };
+            return Promise.resolve({ data: next });
           },
         },
       },

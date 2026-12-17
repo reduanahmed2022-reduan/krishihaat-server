@@ -136,5 +136,5 @@ export async function updateCurrentUserProfile(authUser: AuthUser, input: Update
     throw ApiError.notFound('User not found.');
   }
 
-  return toAuthUser(record as UserRecord);
+  return toAuthUser(record);
 }

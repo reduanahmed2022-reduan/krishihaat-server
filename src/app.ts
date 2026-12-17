@@ -15,7 +15,9 @@ export function createApp(auth: Auth): Express {
   app.use(corsMiddleware);
 
   // BetterAuth handler must be mounted before express.json() so it can read the raw request body.
-  app.all('/api/auth/*', toNodeHandler(auth));
+  app.all('/api/auth/*', (req, res) => {
+    void toNodeHandler(auth)(req, res);
+  });
 
   app.use(express.json({ limit: '1mb' }));
 
