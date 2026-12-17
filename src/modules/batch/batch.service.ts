@@ -1,11 +1,25 @@
-import type { Types } from 'mongoose';
+import mongoose, { type Types } from 'mongoose';
 
-import { BATCH_SORT_OPTIONS, BATCH_STATUSES } from '../../config/constants';
+import {
+  BATCH_SORT_OPTIONS,
+  BATCH_STATUSES,
+  ORDER_STATUSES,
+  PAYMENT_STATUSES,
+  ROLES,
+} from '../../config/constants';
+import type { AuthUser } from '../../types/auth';
 import { ApiError } from '../../utils/ApiError';
 import { parseObjectId } from '../../utils/objectId';
 import { escapeRegex } from '../../utils/regex';
 import { BatchModel, type BatchDocument } from './batch.model';
-import type { BatchListQuery } from './batch.validation';
+import { CropModel, type CropDocument } from '../crop/crop.model';
+import {
+  createBatchSchema,
+  updateBatchSchema,
+  type BatchListQuery,
+  type CreateBatchInput,
+  type UpdateBatchInput,
+} from './batch.validation';
 
 export interface BatchResponse {
   id: string;
@@ -145,4 +159,274 @@ export async function getPublicBatch(rawId: string): Promise<BatchResponse> {
   }
 
   return toResponse(record);
+}
+
+interface UserIdentityRecord {
+  name?: unknown;
+  email?: unknown;
+  farmName?: unknown;
+}
+
+interface OrderRecord {
+  quantityKg?: unknown;
+  status?: unknown;
+  paymentStatus?: unknown;
+}
+
+export interface DeleteEligibility {
+  allowed: boolean;
+  reason: string | null;
+}
+
+function getDb() {
+  const db = mongoose.connection.db;
+  if (!db) {
+    throw new Error('Database connection is not available.');
+  }
+  return db;
+}
+
+export function assertVerifiedOperator(authUser: AuthUser): void {
+  if (authUser.role !== ROLES.operator) {
+    throw ApiError.forbidden('Only operators can manage batches.');
+  }
+  if (!authUser.isVerified) {
+    throw ApiError.forbidden('Your operator account is not verified yet.');
+  }
+}
+
+async function resolveActiveCrop(rawCropId: string): Promise<CropDocument> {
+  const cropId = parseObjectId(rawCropId, 'crop ID');
+  const crop = await CropModel.findById<CropDocument | null>(cropId);
+
+  if (!crop) {
+    throw ApiError.notFound('Crop not found.');
+  }
+  if (!crop.isActive) {
+    throw ApiError.badRequest('Only active crops can be used for new batches.');
+  }
+
+  return crop;
+}
+
+async function resolveOperatorIdentity(authUser: AuthUser): Promise<{
+  operatorName: string;
+  operatorEmail: string;
+  farmName: string;
+}> {
+  const filter =
+    mongoose.isValidObjectId(authUser.id)
+      ? { _id: new mongoose.Types.ObjectId(authUser.id) }
+      : { $or: [{ id: authUser.id }, { email: authUser.email.toLowerCase() }] };
+
+  const record = await getDb().collection<UserIdentityRecord>('user').findOne(filter, {
+    projection: { name: 1, email: 1, farmName: 1 },
+  });
+
+  const operatorName = typeof record?.name === 'string' ? record.name.trim() : '';
+  const operatorEmail = typeof record?.email === 'string' ? record.email.toLowerCase() : '';
+  const farmName = typeof record?.farmName === 'string' ? record.farmName.trim() : '';
+
+  if (!operatorName || !operatorEmail || !farmName) {
+    throw ApiError.unauthorized('Authenticated operator profile is incomplete.');
+  }
+
+  return { operatorName, operatorEmail, farmName };
+}
+
+function parseCreateInput(input: unknown): CreateBatchInput {
+  const parsed = createBatchSchema.safeParse(input);
+  if (!parsed.success) {
+    throw ApiError.badRequest(parsed.error.issues[0]?.message ?? 'Invalid batch data.');
+  }
+  return parsed.data;
+}
+
+function parseUpdateInput(input: unknown): UpdateBatchInput {
+  const parsed = updateBatchSchema.safeParse(input);
+  if (!parsed.success) {
+    throw ApiError.badRequest(parsed.error.issues[0]?.message ?? 'Invalid batch data.');
+  }
+  return parsed.data;
+}
+
+export function assertBatchOwnership(authUser: AuthUser, batch: BatchRecord | BatchDocument): void {
+  if (batch.operatorEmail.toLowerCase() !== authUser.email.toLowerCase()) {
+    throw ApiError.forbidden('You can only manage your own batches.');
+  }
+}
+
+function assertOpenForEdit(batch: BatchRecord | BatchDocument): void {
+  if (batch.status !== BATCH_STATUSES.open) {
+    throw ApiError.conflict('Only open batches can be edited.');
+  }
+}
+
+function assertMinOrderFitsTotal(totalKg: number, minOrderKg: number): void {
+  if (minOrderKg > totalKg) {
+    throw ApiError.badRequest('Minimum order kg cannot be greater than total kg.');
+  }
+}
+
+export async function getSoldKg(batchId: string | Types.ObjectId): Promise<number> {
+  const objectId = typeof batchId === 'string' ? parseObjectId(batchId, 'batch ID') : batchId;
+  const orders = await getDb()
+    .collection<OrderRecord>('orders')
+    .find({
+      batchId: objectId,
+      status: { $in: [ORDER_STATUSES.confirmed, ORDER_STATUSES.dispatched, ORDER_STATUSES.delivered] },
+      paymentStatus: { $in: [PAYMENT_STATUSES.paid, PAYMENT_STATUSES.refundPending] },
+    })
+    .toArray();
+
+  return orders.reduce((total, order) => {
+    if (typeof order.quantityKg !== 'number' || !Number.isFinite(order.quantityKg)) {
+      return total;
+    }
+    return total + order.quantityKg;
+  }, 0);
+}
+
+export async function createOperatorBatch(
+  authUser: AuthUser,
+  input: unknown,
+): Promise<BatchResponse> {
+  assertVerifiedOperator(authUser);
+  const parsed = parseCreateInput(input);
+  const crop = await resolveActiveCrop(parsed.cropId);
+  const identity = await resolveOperatorIdentity(authUser);
+
+  const created = (await BatchModel.create({
+    ...parsed,
+    cropId: crop._id,
+    cropName: crop.name,
+    category: crop.category,
+    availableKg: parsed.totalKg,
+    status: BATCH_STATUSES.open,
+    ...identity,
+  })) as BatchDocument;
+
+  return toResponse(created);
+}
+
+export async function updateOperatorBatch(
+  authUser: AuthUser,
+  rawBatchId: string,
+  input: unknown,
+): Promise<BatchResponse> {
+  assertVerifiedOperator(authUser);
+  const parsed = parseUpdateInput(input);
+  const batchId = parseObjectId(rawBatchId, 'batch ID');
+  const batch = await BatchModel.findById<BatchDocument | null>(batchId);
+
+  if (!batch) {
+    throw ApiError.notFound('Batch not found.');
+  }
+  assertBatchOwnership(authUser, batch);
+  assertOpenForEdit(batch);
+
+  const update: Record<string, unknown> = {};
+  if (parsed.cropId !== undefined) {
+    const crop = await resolveActiveCrop(parsed.cropId);
+    update.cropId = crop._id;
+    update.cropName = crop.name;
+    update.category = crop.category;
+  }
+  if (parsed.title !== undefined) update.title = parsed.title;
+  if (parsed.description !== undefined) update.description = parsed.description;
+  if (parsed.image !== undefined) update.image = parsed.image;
+  if (parsed.district !== undefined) update.district = parsed.district;
+  if (parsed.harvestDate !== undefined) update.harvestDate = parsed.harvestDate;
+  if (parsed.pricePerKg !== undefined) update.pricePerKg = parsed.pricePerKg;
+  if (parsed.minOrderKg !== undefined) update.minOrderKg = parsed.minOrderKg;
+  if (parsed.deliveryCharge !== undefined) update.deliveryCharge = parsed.deliveryCharge;
+
+  const nextTotalKg = parsed.totalKg ?? batch.totalKg;
+  const nextMinOrderKg = parsed.minOrderKg ?? batch.minOrderKg;
+  assertMinOrderFitsTotal(nextTotalKg, nextMinOrderKg);
+
+  if (parsed.totalKg !== undefined) {
+    const soldKg = await getSoldKg(batchId);
+    if (nextTotalKg < soldKg) {
+      throw ApiError.conflict('Total kg cannot be lower than the kg already sold.');
+    }
+    update.totalKg = nextTotalKg;
+    update.availableKg = nextTotalKg - soldKg;
+  }
+
+  const updated = await BatchModel.findByIdAndUpdate<BatchDocument | null>(
+    batchId,
+    { $set: update },
+    { new: true, runValidators: true },
+  );
+
+  if (!updated) {
+    throw ApiError.notFound('Batch not found.');
+  }
+  return toResponse(updated);
+}
+
+export async function checkBatchDeleteEligibility(
+  rawBatchId: string | Types.ObjectId,
+  authUser?: AuthUser,
+): Promise<DeleteEligibility> {
+  const batchId =
+    typeof rawBatchId === 'string' ? parseObjectId(rawBatchId, 'batch ID') : rawBatchId;
+  const batch = await BatchModel.findById<BatchDocument | null>(batchId);
+
+  if (!batch) {
+    throw ApiError.notFound('Batch not found.');
+  }
+  if (authUser) {
+    assertVerifiedOperator(authUser);
+    assertBatchOwnership(authUser, batch);
+  }
+
+  if (batch.status === BATCH_STATUSES.dispatched || batch.status === BATCH_STATUSES.delivered) {
+    return { allowed: false, reason: 'Dispatched or delivered batches cannot be deleted.' };
+  }
+
+  const blockingOrders = await getDb().collection<OrderRecord>('orders').countDocuments({
+    batchId,
+    $or: [
+      {
+        status: {
+          $in: [ORDER_STATUSES.confirmed, ORDER_STATUSES.dispatched, ORDER_STATUSES.delivered],
+        },
+      },
+      { paymentStatus: { $in: [PAYMENT_STATUSES.paid, PAYMENT_STATUSES.refundPending] } },
+    ],
+  });
+
+  if (blockingOrders > 0) {
+    return { allowed: false, reason: 'Batches with confirmed or paid orders cannot be deleted.' };
+  }
+
+  return { allowed: true, reason: null };
+}
+
+export async function deleteOperatorBatch(
+  authUser: AuthUser,
+  rawBatchId: string,
+): Promise<{ id: string }> {
+  assertVerifiedOperator(authUser);
+  const batchId = parseObjectId(rawBatchId, 'batch ID');
+  const batch = await BatchModel.findById<BatchDocument | null>(batchId);
+
+  if (!batch) {
+    throw ApiError.notFound('Batch not found.');
+  }
+  assertBatchOwnership(authUser, batch);
+
+  const eligibility = await checkBatchDeleteEligibility(batchId, authUser);
+  if (!eligibility.allowed) {
+    throw ApiError.conflict(eligibility.reason ?? 'This batch cannot be deleted.');
+  }
+
+  const result = await BatchModel.deleteOne({ _id: batchId });
+  if (result.deletedCount === 0) {
+    throw ApiError.notFound('Batch not found.');
+  }
+
+  return { id: batchId.toHexString() };
 }

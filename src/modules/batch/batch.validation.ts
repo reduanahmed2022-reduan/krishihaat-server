@@ -25,3 +25,50 @@ export const batchListQuerySchema = z
   .strict();
 
 export type BatchListQuery = z.infer<typeof batchListQuerySchema>;
+
+const objectIdString = z
+  .string()
+  .regex(/^[0-9a-fA-F]{24}$/, 'Invalid crop ID.');
+
+const positiveNumber = z.number().finite().positive();
+
+const batchFields = z
+  .object({
+    cropId: objectIdString,
+    title: z.string().trim().min(1, 'Batch title is required').max(200),
+    description: z.string().trim().min(1, 'Batch description is required').max(2000),
+    image: z.string().trim().url('Image must be a valid URL').max(500),
+    district: z.enum(DISTRICTS),
+    harvestDate: z.coerce.date().refine(
+      (value) => value.getTime() > Date.now(),
+      'Harvest date must be in the future',
+    ),
+    totalKg: positiveNumber,
+    pricePerKg: positiveNumber,
+    minOrderKg: z.number().finite().int().positive(),
+    deliveryCharge: z.number().finite().min(0, 'Delivery charge cannot be negative'),
+    // Copied fields are accepted only so the service can replace them from server data.
+    cropName: z.string().optional(),
+    category: z.string().optional(),
+    availableKg: z.number().optional(),
+    status: z.string().optional(),
+    operatorName: z.string().optional(),
+    operatorEmail: z.string().optional(),
+    farmName: z.string().optional(),
+  })
+  .strict();
+
+export const createBatchSchema = batchFields.refine((value) => value.minOrderKg <= value.totalKg, {
+  message: 'Minimum order kg cannot be greater than total kg.',
+  path: ['minOrderKg'],
+});
+
+export const updateBatchSchema = batchFields.partial().strict().refine(
+  (value) => Object.keys(value).length > 0,
+  {
+    message: 'At least one batch field is required.',
+  },
+);
+
+export type CreateBatchInput = z.infer<typeof createBatchSchema>;
+export type UpdateBatchInput = z.infer<typeof updateBatchSchema>;
