@@ -11,7 +11,9 @@
     "lint": "eslint \"src/**/*.ts\""
   },
   "dependencies": {
+    "better-auth": "1.7.30",
     "express": "4.21.2",
+    "mongodb": "7.10.1",
     "mongoose": "8.24.15",
     "zod": "3.25.76"
   },
