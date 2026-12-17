@@ -1,4 +1,4 @@
-import express, { type Express, type RequestHandler } from 'express';
+﻿import express, { type Express, type RequestHandler } from 'express';
 import { toNodeHandler } from 'better-auth/node';
 
 import type { Auth } from './config/auth';
@@ -8,6 +8,8 @@ import { notFound } from './middlewares/notFound';
 import { createVerifyToken } from './middlewares/verifyToken';
 import { createBatchRouter } from './modules/batch/batch.route';
 import { createCropRouter } from './modules/crop/crop.route';
+import { createOrderRouter } from './modules/order/order.route';
+import { createPaymentRouter } from './modules/payment/payment.route';
 import { createUserRouter } from './modules/user/user.route';
 
 export function createApp(auth: Auth): Express {
@@ -22,6 +24,7 @@ export function createApp(auth: Auth): Express {
   });
 
   app.use(express.json({ limit: '1mb' }));
+  app.use(express.urlencoded({ extended: false }));
 
   const healthCheck: RequestHandler = (_req, res) => {
     res.status(200).json({
@@ -37,6 +40,9 @@ export function createApp(auth: Auth): Express {
   app.get('/api/health', healthCheck);
   app.use('/api/crops', createCropRouter(verifyToken));
   app.use('/api/batches', createBatchRouter());
+  app.use('/api/orders', createOrderRouter(verifyToken));
+  app.use('/api/payment', createPaymentRouter(verifyToken));
+  app.use('/api/payments', createPaymentRouter(verifyToken));
   app.use('/api/users', createUserRouter(verifyToken));
 
   app.use(notFound);
