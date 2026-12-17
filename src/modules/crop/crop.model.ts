@@ -44,6 +44,8 @@ const cropSchema = new Schema(
   },
 );
 
+cropSchema.index({ isActive: 1 });
+
 export type Crop = InferSchemaType<typeof cropSchema>;
 export type CropDocument = HydratedDocument<Crop>;
 
