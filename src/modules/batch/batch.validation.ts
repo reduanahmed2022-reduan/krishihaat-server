@@ -70,5 +70,11 @@ export const updateBatchSchema = batchFields.partial().strict().refine(
   },
 );
 
+export const batchStatusSchema = z
+  .object({
+    status: z.enum(['dispatched', 'delivered', 'cancelled']),
+  })
+  .strict();
+
 export type CreateBatchInput = z.infer<typeof createBatchSchema>;
 export type UpdateBatchInput = z.infer<typeof updateBatchSchema>;

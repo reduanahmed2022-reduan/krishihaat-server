@@ -13,7 +13,9 @@ import { parseObjectId } from '../../utils/objectId';
 import { escapeRegex } from '../../utils/regex';
 import { BatchModel, type BatchDocument } from './batch.model';
 import { CropModel, type CropDocument } from '../crop/crop.model';
+import { OrderModel } from '../order/order.model';
 import {
+  batchStatusSchema,
   createBatchSchema,
   updateBatchSchema,
   type BatchListQuery,
@@ -440,4 +442,109 @@ export async function deleteOperatorBatch(
 export async function getOwnedBatchForOperator(authUser: AuthUser, rawBatchId: string): Promise<BatchDocument> {
   const { batch } = await getOwnedBatch(authUser, rawBatchId);
   return batch;
+}
+
+const ALLOWED_TRANSITIONS: Record<string, string[]> = {
+  [BATCH_STATUSES.open]: [BATCH_STATUSES.dispatched, BATCH_STATUSES.cancelled],
+  [BATCH_STATUSES.dispatched]: [BATCH_STATUSES.delivered],
+};
+
+function assertAllowedTransition(current: string, next: string): void {
+  const allowed = ALLOWED_TRANSITIONS[current] ?? [];
+  if (!allowed.includes(next)) {
+    if (current === BATCH_STATUSES.delivered || current === BATCH_STATUSES.cancelled) {
+      throw ApiError.conflict(`This batch is already ${current} and cannot be changed.`);
+    }
+    throw ApiError.badRequest(`Cannot change batch status from ${current} to ${next}.`);
+  }
+}
+
+async function runStatusTransition(
+  batchId: Types.ObjectId,
+  currentStatus: string,
+  nextStatus: string,
+): Promise<void> {
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      if (currentStatus === BATCH_STATUSES.open && nextStatus === BATCH_STATUSES.dispatched) {
+        await OrderModel.updateMany(
+          { batchId, status: ORDER_STATUSES.confirmed },
+          { $set: { status: ORDER_STATUSES.dispatched } },
+          { session },
+        );
+      } else if (currentStatus === BATCH_STATUSES.dispatched && nextStatus === BATCH_STATUSES.delivered) {
+        await OrderModel.updateMany(
+          { batchId, status: ORDER_STATUSES.dispatched },
+          { $set: { status: ORDER_STATUSES.delivered } },
+          { session },
+        );
+      } else if (currentStatus === BATCH_STATUSES.open && nextStatus === BATCH_STATUSES.cancelled) {
+        await OrderModel.updateMany(
+          { batchId, status: ORDER_STATUSES.confirmed },
+          { $set: { status: ORDER_STATUSES.cancelled, paymentStatus: PAYMENT_STATUSES.refundPending } },
+          { session },
+        );
+      }
+
+      const updated = await BatchModel.updateOne(
+        { _id: batchId, status: currentStatus },
+        { $set: { status: nextStatus } },
+        { session },
+      );
+      if (updated.matchedCount === 0) {
+        throw ApiError.conflict('Batch status changed before the update could be completed. Please retry.');
+      }
+    });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : '';
+    const code = (error as { code?: unknown })?.code;
+    const unsupportedTransaction = message.includes('Transaction numbers are only allowed') || code === 20;
+    if (!unsupportedTransaction) {
+      throw error;
+    }
+
+    if (currentStatus === BATCH_STATUSES.open && nextStatus === BATCH_STATUSES.dispatched) {
+      const batchResult = await BatchModel.updateOne({ _id: batchId, status: currentStatus }, { $set: { status: nextStatus } });
+      if (batchResult.matchedCount === 0) throw ApiError.conflict('Batch status changed before the update could be completed. Please retry.');
+      await OrderModel.updateMany({ batchId, status: ORDER_STATUSES.confirmed }, { $set: { status: ORDER_STATUSES.dispatched } });
+    } else if (currentStatus === BATCH_STATUSES.dispatched && nextStatus === BATCH_STATUSES.delivered) {
+      const batchResult = await BatchModel.updateOne({ _id: batchId, status: currentStatus }, { $set: { status: nextStatus } });
+      if (batchResult.matchedCount === 0) throw ApiError.conflict('Batch status changed before the update could be completed. Please retry.');
+      await OrderModel.updateMany({ batchId, status: ORDER_STATUSES.dispatched }, { $set: { status: ORDER_STATUSES.delivered } });
+    } else if (currentStatus === BATCH_STATUSES.open && nextStatus === BATCH_STATUSES.cancelled) {
+      const batchResult = await BatchModel.updateOne({ _id: batchId, status: currentStatus }, { $set: { status: nextStatus } });
+      if (batchResult.matchedCount === 0) throw ApiError.conflict('Batch status changed before the update could be completed. Please retry.');
+      await OrderModel.updateMany(
+        { batchId, status: ORDER_STATUSES.confirmed },
+        { $set: { status: ORDER_STATUSES.cancelled, paymentStatus: PAYMENT_STATUSES.refundPending } },
+      );
+    }
+  } finally {
+    await session.endSession();
+  }
+}
+
+export async function changeOperatorBatchStatus(
+  authUser: AuthUser,
+  rawBatchId: string,
+  input: unknown,
+): Promise<BatchResponse> {
+  assertVerifiedOperator(authUser);
+  const parsed = batchStatusSchema.safeParse(input);
+  if (!parsed.success) {
+    throw ApiError.badRequest(parsed.error.issues[0]?.message ?? 'Invalid batch status.');
+  }
+
+  const { batch, batchId } = await getOwnedBatch(authUser, rawBatchId);
+  const nextStatus = parsed.data.status;
+  assertAllowedTransition(batch.status, nextStatus);
+
+  await runStatusTransition(batchId, batch.status, nextStatus);
+
+  const updated = await BatchModel.findById<BatchDocument | null>(batchId);
+  if (!updated) {
+    throw ApiError.notFound('Batch not found.');
+  }
+  return toResponse(updated);
 }
