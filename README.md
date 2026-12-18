@@ -136,9 +136,12 @@ Seed safety:
 
 ## Seeded Image Sources / Licence
 
-Seed/demo images use real photographs from Unsplash (Unsplash License: free to use). Source/licence: https://unsplash.com/license
+Seed/demo crop and batch images use real photographs from Unsplash and Wikimedia Commons. No AI-generated images, illustrations, cartoons, 3D renders, watermarks, or placeholders are used for seeded crop/batch images.
 
-Seeded image URLs (crop/batch records):
+- Unsplash images: Unsplash License (free to use). https://unsplash.com/license
+- Wikimedia Commons fish images: per-file licenses listed below; attribution/share-alike requirements followed as stated on each file page.
+
+Unsplash seeded image URLs (non-fish crop/batch records):
 
 | Use | Name | Image URL |
 |---|---|---|
@@ -149,18 +152,6 @@ Seeded image URLs (crop/batch records):
 | Crop | Katra Litchi | https://images.unsplash.com/photo-1622206151226-18ca2c9ab4a1?auto=format&fit=crop&w=1200&h=800&q=80 |
 | Crop | Dry Red Chilli | https://images.unsplash.com/photo-1583119022894-919a68a3d0e3?auto=format&fit=crop&w=1200&h=800&q=80 |
 | Crop | Mustard Honey | https://images.unsplash.com/photo-1587049352846-4a222e784d38?auto=format&fit=crop&w=1200&h=800&q=80 |
-| Crop | River Fish (Rui) | https://images.unsplash.com/photo-1534043464124-3be32fe000c9?auto=format&fit=crop&w=1200&h=800&q=80 |
-| Batch | Rajshahi Himsagar Mango - Early Harvest | https://images.unsplash.com/photo-1605027990121-cbae9e0642df?auto=format&fit=crop&w=1200&h=800&q=80 |
-| Batch | Rajshahi Himsagar Mango - Family Pack | https://images.unsplash.com/photo-1601493700631-2b16ec4b4716?auto=format&fit=crop&w=1200&h=800&q=80 |
-| Batch | Bogura Summer Tomato - Morning Pick | https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=1200&h=800&q=80 |
-| Batch | Naogaon Aman Rice - New Season | https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=1200&h=800&q=80 |
-| Batch | Munshiganj Deshi Potato - Field Lot | https://images.unsplash.com/photo-1590165482129-1b8b27698780?auto=format&fit=crop&w=1200&h=800&q=80 |
-| Batch | Dinajpur Katra Litchi - Orchard Batch | https://images.unsplash.com/photo-1622206151226-18ca2c9ab4a1?auto=format&fit=crop&w=1200&h=800&q=80 |
-| Batch | Barishal Mustard Honey - Winter Collection | https://images.unsplash.com/photo-1471943311424-646960669fbc?auto=format&fit=crop&w=1200&h=800&q=80 |
-| Batch | Jashore Dry Red Chilli - Sorted Lot | https://images.unsplash.com/photo-1601648764658-cf37e8c89b70?auto=format&fit=crop&w=1200&h=800&q=80 |
-| Batch | Patuakhali River Fish (Rui) - Morning Catch | https://images.unsplash.com/photo-1510130387422-82bed34b37e9?auto=format&fit=crop&w=1200&h=800&q=80 |
-| Batch | Rajshahi Himsagar Mango - Dispatched Batch | https://images.unsplash.com/photo-1591073113125-e46713c829ed?auto=format&fit=crop&w=1200&h=800&q=80 |
-| Batch | Barishal Mustard Honey - Delivered Batch | https://images.unsplash.com/photo-1558642452-9d2a7deb7f62?auto=format&fit=crop&w=1200&h=800&q=80 |
 | Crop | Miniket Rice | https://images.unsplash.com/photo-1516684732162-798a0062be99?auto=format&fit=crop&w=1200&h=800&q=80 |
 | Crop | Nazirshail Rice | https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=1200&h=800&q=80 |
 | Crop | Kataribhog Rice | https://images.unsplash.com/photo-1596560548464-f010549b84d7?auto=format&fit=crop&w=1200&h=800&q=80 |
@@ -176,6 +167,16 @@ Seeded image URLs (crop/batch records):
 | Crop | Green Chili | https://images.unsplash.com/photo-1583119022894-919a68a3d0e3?auto=format&fit=crop&w=1200&h=800&q=80 |
 | Crop | Pumpkin | https://images.unsplash.com/photo-1570586437263-ab629fccc818?auto=format&fit=crop&w=1200&h=800&q=80 |
 | Crop | Okra | https://images.unsplash.com/photo-1425543103986-22abb7d7e8d2?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Rajshahi Himsagar Mango - Early Harvest | https://images.unsplash.com/photo-1605027990121-cbae9e0642df?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Rajshahi Himsagar Mango - Family Pack | https://images.unsplash.com/photo-1601493700631-2b16ec4b4716?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Bogura Summer Tomato - Morning Pick | https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Naogaon Aman Rice - New Season | https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Munshiganj Deshi Potato - Field Lot | https://images.unsplash.com/photo-1590165482129-1b8b27698780?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Dinajpur Katra Litchi - Orchard Batch | https://images.unsplash.com/photo-1622206151226-18ca2c9ab4a1?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Barishal Mustard Honey - Winter Collection | https://images.unsplash.com/photo-1471943311424-646960669fbc?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Jashore Dry Red Chilli - Sorted Lot | https://images.unsplash.com/photo-1601648764658-cf37e8c89b70?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Rajshahi Himsagar Mango - Dispatched Batch | https://images.unsplash.com/photo-1591073113125-e46713c829ed?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Barishal Mustard Honey - Delivered Batch | https://images.unsplash.com/photo-1558642452-9d2a7deb7f62?auto=format&fit=crop&w=1200&h=800&q=80 |
 | Batch | Sherpur Miniket Rice - Clean Grain Lot | https://images.unsplash.com/photo-1516684732162-798a0062be99?auto=format&fit=crop&w=1200&h=800&q=80 |
 | Batch | Naogaon Nazirshail Rice - Aromatic Batch | https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=1200&h=800&q=80 |
 | Batch | Dinajpur Kataribhog Rice - Fragrant Harvest | https://images.unsplash.com/photo-1596560548464-f010549b84d7?auto=format&fit=crop&w=1200&h=800&q=80 |
@@ -191,6 +192,23 @@ Seeded image URLs (crop/batch records):
 | Batch | Bogra Green Chili - Fresh Spice Lot | https://images.unsplash.com/photo-1583119022894-919a68a3d0e3?auto=format&fit=crop&w=1200&h=800&q=80 |
 | Batch | Gazipur Pumpkin - Mature Harvest Lot | https://images.unsplash.com/photo-1570586437263-ab629fccc818?auto=format&fit=crop&w=1200&h=800&q=80 |
 | Batch | Mymensingh Okra - Tender Green Batch | https://images.unsplash.com/photo-1425543103986-22abb7d7e8d2?auto=format&fit=crop&w=1200&h=800&q=80 |
+
+Wikimedia Commons fish images (exact-species, real photographs; per-file attribution/licence):
+
+| Fish name | Scientific name | Wikimedia Commons file page URL | Direct image URL | Author | Licence name | Licence URL |
+|---|---|---|---|---|---|---|
+| Rui Fish (River Fish / Rui) | Labeo rohita | https://commons.wikimedia.org/wiki/File:Labeo_rohita.JPG | https://upload.wikimedia.org/wikipedia/commons/d/d1/Labeo_rohita.JPG | Khalid Mahmood | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 |
+| Katla Fish | Gibelion catla (Catla catla) | https://commons.wikimedia.org/wiki/File:Catla_catla_India.jpg | https://upload.wikimedia.org/wikipedia/commons/3/38/Catla_catla_India.jpg | Siddharth Dasgupta | CC BY 3.0 | https://creativecommons.org/licenses/by/3.0 |
+| Hilsa Fish | Tenualosa ilisha | https://commons.wikimedia.org/wiki/File:Tenualosa_ilisha_(%E0%A6%87%E0%A6%B2%E0%A6%BF%E0%A6%B6),_taken_from_Chandpur_Fish_Market_(4).jpg | https://upload.wikimedia.org/wikipedia/commons/2/26/Tenualosa_ilisha_%28%E0%A6%87%E0%A6%B2%E0%A6%BF%E0%A6%B6%29%2C_taken_from_Chandpur_Fish_Market_%284%29.jpg | Nahid Sultan | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 |
+| Pangas Fish | Pangasianodon hypophthalmus | https://commons.wikimedia.org/wiki/File:Pangasianodon_hypophthalmus_in_Dong_Nai_river,_Vietnam.png | https://upload.wikimedia.org/wikipedia/commons/4/48/Pangasianodon_hypophthalmus_in_Dong_Nai_river%2C_Vietnam.png | Trương Minh Khải | CC0 1.0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en |
+| Tilapia Fish | Oreochromis niloticus | https://commons.wikimedia.org/wiki/File:Oreochromis-niloticus-Nairobi.JPG | https://upload.wikimedia.org/wikipedia/commons/b/b3/Oreochromis-niloticus-Nairobi.JPG | Bjørn Christian Tørrissen | CC BY-SA 3.0 | https://creativecommons.org/licenses/by-sa/3.0 |
+| Koi Fish | Anabas testudineus | https://commons.wikimedia.org/wiki/File:Anabas_testudineus.png | https://upload.wikimedia.org/wikipedia/commons/f/f0/Anabas_testudineus.png | Sahat Ratmuangkhwang (https://www.fishbase.se/photos/PicturesSummary.php?resultPage=1&ID=495&what=species&showAll=yes) | CC BY 3.0 | https://creativecommons.org/licenses/by/3.0 |
+| Shing Fish | Heteropneustes fossilis | https://commons.wikimedia.org/wiki/File:Heteropneustes_fossilis_(Stinging_catfish).jpg | https://upload.wikimedia.org/wikipedia/commons/5/5a/Heteropneustes_fossilis_%28Stinging_catfish%29.jpg | Salil Kumar Mukherjee | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 |
+| Pabda Fish | Ompok pabda | https://commons.wikimedia.org/wiki/File:Ompok_pabda_20020400.jpg | https://upload.wikimedia.org/wikipedia/commons/7/7d/Ompok_pabda_20020400.jpg | Biswarup Ganguly | CC BY 3.0 | https://creativecommons.org/licenses/by/3.0 |
+
+Notes:
+- Fish images were selected from Wikimedia Commons file pages that identify the exact species. No visually-close/species-uncertain stock photo was used.
+- CC BY/CC BY-SA images retain author and licence attribution as listed above; CC BY-SA files remain share-alike under their stated licence when reused/adapted. CC0 has no attribution requirement but source is documented.
 
 ## Deployment Preparation (no deployment performed)
 
