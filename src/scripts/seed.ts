@@ -259,6 +259,9 @@ async function main(): Promise<void> {
     { batchTitle: 'Rajshahi Himsagar Mango - Dispatched Batch', tranId: 'SEED-ORDER-0001', quantityKg: 10, status: 'dispatched' as const, paymentStatus: 'paid' as const },
     { batchTitle: 'Barishal Mustard Honey - Delivered Batch', tranId: 'SEED-ORDER-0002', quantityKg: 2, status: 'delivered' as const, paymentStatus: 'paid' as const },
     { batchTitle: 'Rajshahi Himsagar Mango - Early Harvest', tranId: 'SEED-ORDER-0003', quantityKg: 10, status: 'confirmed' as const, paymentStatus: 'paid' as const },
+    { batchTitle: 'Bogura Summer Tomato - Morning Pick', tranId: 'SEED-ORDER-0004', quantityKg: 10, status: 'confirmed' as const, paymentStatus: 'paid' as const },
+    { batchTitle: 'Naogaon Aman Rice - New Season', tranId: 'SEED-ORDER-0005', quantityKg: 20, status: 'confirmed' as const, paymentStatus: 'paid' as const },
+    { batchTitle: 'Patuakhali River Fish (Rui) - Morning Catch', tranId: 'SEED-ORDER-0006', quantityKg: 5, status: 'confirmed' as const, paymentStatus: 'paid' as const },
   ];
 
   for (const os of orderSeeds) {
@@ -322,8 +325,9 @@ async function main(): Promise<void> {
     );
   }
 
-  // Reconcile seeded batch availableKg for batches with seeded paid orders (idempotent)
-  for (const title of ['Rajshahi Himsagar Mango - Dispatched Batch', 'Barishal Mustard Honey - Delivered Batch', 'Rajshahi Himsagar Mango - Early Harvest']) {
+  // Reconcile availableKg for batches referenced by seeded paid orders (idempotent; includes any paid non-seed orders for same batch)
+  const seededBatchTitles = [...new Set(orderSeeds.map((o) => o.batchTitle))];
+  for (const title of seededBatchTitles) {
     const batch = (await BatchModel.findOne({ title }).lean()) as unknown as SeedBatch | null;
     if (!batch) continue;
     const paid = await OrderModel.aggregate<{ soldKg: number }>([
