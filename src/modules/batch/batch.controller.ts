@@ -5,6 +5,7 @@ import {
   changeOperatorBatchStatus,
   createOperatorBatch,
   deleteOperatorBatch,
+  getOperatorBatchOrders,
   getPublicBatch,
   listMyBatches,
   listPublicBatches,
@@ -78,5 +79,15 @@ export const patchBatchStatus: RequestHandler = (req, res, next) => {
     }
     const batch = await changeOperatorBatchStatus(req.authUser, req.params.id ?? '', req.body);
     res.status(200).json({ success: true, data: batch });
+  })().catch(next);
+};
+
+export const getBatchOrders: RequestHandler = (req, res, next) => {
+  void (async () => {
+    if (!req.authUser) {
+      throw ApiError.unauthorized('Authentication is required.');
+    }
+    const result = await getOperatorBatchOrders(req.authUser, req.params.id ?? '');
+    res.status(200).json({ success: true, data: result });
   })().catch(next);
 };

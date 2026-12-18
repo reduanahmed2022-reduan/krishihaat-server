@@ -8,6 +8,7 @@ import { notFound } from './middlewares/notFound';
 import { createVerifyToken } from './middlewares/verifyToken';
 import { createBatchRouter } from './modules/batch/batch.route';
 import { createCropRouter } from './modules/crop/crop.route';
+import { createOperatorRouter } from './modules/operator/operator.route';
 import { createOrderRouter } from './modules/order/order.route';
 import { createPaymentRouter } from './modules/payment/payment.route';
 import { createUserRouter } from './modules/user/user.route';
@@ -41,6 +42,7 @@ export function createApp(auth: Auth): Express {
   app.use('/api/crops', createCropRouter(verifyToken));
   app.use('/api/batches', createBatchRouter(verifyToken));
   app.use('/api/orders', createOrderRouter(verifyToken));
+  app.use('/api/operator', createOperatorRouter(verifyToken));
   app.use('/api/payment', createPaymentRouter(verifyToken));
   app.use('/api/payments', createPaymentRouter(verifyToken));
   app.use('/api/users', createUserRouter(verifyToken));

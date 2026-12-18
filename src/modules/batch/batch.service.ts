@@ -14,6 +14,7 @@ import { escapeRegex } from '../../utils/regex';
 import { BatchModel, type BatchDocument } from './batch.model';
 import { CropModel, type CropDocument } from '../crop/crop.model';
 import { OrderModel } from '../order/order.model';
+import { PaymentModel } from '../payment/payment.model';
 import {
   batchStatusSchema,
   createBatchSchema,
@@ -523,6 +524,78 @@ async function runStatusTransition(
   } finally {
     await session.endSession();
   }
+}
+
+export interface BatchOrderSummary {
+  totalOrders: number;
+  totalKgSold: number;
+  kgLeft: number;
+  revenueBdt: number;
+}
+
+export interface BatchOrderBuyerRow {
+  id: string;
+  buyerName: string;
+  buyerPhone: string;
+  deliveryDistrict: string;
+  deliveryAddress: string;
+  quantityKg: number;
+  totalAmount: number;
+  status: string;
+  paymentStatus: string;
+  createdAt: string | null;
+}
+
+export interface BatchOrdersResult {
+  batch: BatchResponse;
+  summary: BatchOrderSummary;
+  orders: BatchOrderBuyerRow[];
+}
+
+export async function getOperatorBatchOrders(authUser: AuthUser, rawBatchId: string): Promise<BatchOrdersResult> {
+  const { batch, batchId } = await getOwnedBatch(authUser, rawBatchId);
+
+  const orders = await OrderModel.find({ batchId })
+    .sort({ createdAt: -1, _id: -1 })
+    .lean<Array<Record<string, unknown>>>();
+
+  const soldStatuses = new Set<string>([ORDER_STATUSES.confirmed, ORDER_STATUSES.dispatched, ORDER_STATUSES.delivered]);
+  let totalKgSold = 0;
+  for (const order of orders) {
+    if (order.paymentStatus === PAYMENT_STATUSES.paid && typeof order.status === 'string' && soldStatuses.has(order.status)) {
+      totalKgSold += typeof order.quantityKg === 'number' ? order.quantityKg : 0;
+    }
+  }
+
+  const revenueAgg = await PaymentModel.aggregate<{ revenueBdt: number }>([
+    { $match: { batchId, status: { $eq: 'VALID' } } },
+    { $group: { _id: null, revenueBdt: { $sum: '$amount' } } },
+  ]);
+  const revenueBdt = revenueAgg[0]?.revenueBdt ?? 0;
+
+  const rows: BatchOrderBuyerRow[] = orders.map((order) => ({
+    id: String(order._id),
+    buyerName: typeof order.buyerName === 'string' ? order.buyerName : '',
+    buyerPhone: typeof order.buyerPhone === 'string' ? order.buyerPhone : '',
+    deliveryDistrict: typeof order.deliveryDistrict === 'string' ? order.deliveryDistrict : '',
+    deliveryAddress: typeof order.deliveryAddress === 'string' ? order.deliveryAddress : '',
+    quantityKg: typeof order.quantityKg === 'number' ? order.quantityKg : 0,
+    totalAmount: typeof order.totalAmount === 'number' ? order.totalAmount : 0,
+    status: typeof order.status === 'string' ? order.status : '',
+    paymentStatus: typeof order.paymentStatus === 'string' ? order.paymentStatus : '',
+    createdAt: order.createdAt instanceof Date ? order.createdAt.toISOString() : null,
+  }));
+
+  return {
+    batch: toResponse(batch),
+    summary: {
+      totalOrders: orders.length,
+      totalKgSold,
+      kgLeft: batch.availableKg,
+      revenueBdt,
+    },
+    orders: rows,
+  };
 }
 
 export async function changeOperatorBatchStatus(
