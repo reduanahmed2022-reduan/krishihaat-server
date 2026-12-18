@@ -6,6 +6,7 @@ import { corsMiddleware } from './middlewares/cors';
 import { errorHandler } from './middlewares/errorHandler';
 import { notFound } from './middlewares/notFound';
 import { createVerifyToken } from './middlewares/verifyToken';
+import { createAdminRouter } from './modules/admin/admin.route';
 import { createBatchRouter } from './modules/batch/batch.route';
 import { createCropRouter } from './modules/crop/crop.route';
 import { createOperatorRouter } from './modules/operator/operator.route';
@@ -39,6 +40,7 @@ export function createApp(auth: Auth): Express {
   const verifyToken = createVerifyToken(auth);
 
   app.get('/api/health', healthCheck);
+  app.use('/api/admin', createAdminRouter(verifyToken));
   app.use('/api/crops', createCropRouter(verifyToken));
   app.use('/api/batches', createBatchRouter(verifyToken));
   app.use('/api/orders', createOrderRouter(verifyToken));
