@@ -1,4 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
+import type { Types } from 'mongoose';
 
 import { env } from '../../config/env';
 import { ApiError } from '../../utils/ApiError';
@@ -14,6 +15,20 @@ type BatchContext = {
   pricePerKg: number;
   availableKg: number;
   minimumOrderKg: number;
+  deliveryCharge: number;
+  farmName: string;
+};
+
+type BatchLean = {
+  _id: Types.ObjectId;
+  title: string;
+  cropName: string;
+  category: string;
+  district: string;
+  harvestDate: Date;
+  pricePerKg: number;
+  availableKg: number;
+  minOrderKg: number;
   deliveryCharge: number;
   farmName: string;
 };
@@ -85,7 +100,7 @@ async function loadRelevantBatches(message: string): Promise<BatchContext[]> {
     .sort({ harvestDate: 1, createdAt: -1 })
     .limit(MAX_CONTEXT_BATCHES)
     .select('title cropName category district harvestDate pricePerKg availableKg minOrderKg deliveryCharge farmName status')
-    .lean();
+    .lean<BatchLean[]>();
 
   // Fallback: if keyword preselection found nothing, provide a capped set of open orderable batches.
   if (rows.length === 0 && keywordFilter) {
@@ -93,7 +108,7 @@ async function loadRelevantBatches(message: string): Promise<BatchContext[]> {
       .sort({ harvestDate: 1, createdAt: -1 })
       .limit(MAX_CONTEXT_BATCHES)
       .select('title cropName category district harvestDate pricePerKg availableKg minOrderKg deliveryCharge farmName status')
-      .lean();
+      .lean<BatchLean[]>();
   }
 
   const mapped: BatchContext[] = rows.map((r) => ({
