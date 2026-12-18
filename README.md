@@ -227,3 +227,5 @@ Notes:
 - No public live URL / GitHub repo URL is claimed in this README.
 - Google sign-in requires valid Google OAuth credentials and correct redirect/origin configuration.
 - Final submission should confirm deployed env vars and run seed on the deployed database.
+
+UI auth page image (Unsplash License, https://unsplash.com/license): https://images.unsplash.com/photo-1464226184884-fa280b87c399?auto=format&fit=crop&w=1600&q=80 (fresh farm produce crates)
