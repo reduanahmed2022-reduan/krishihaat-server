@@ -97,34 +97,39 @@ Seed safety:
 
 ### App endpoints
 - `GET /api/health`
-- `GET /api/me` (current user profile/role)
-- `GET /api/crops` / `GET /api/crops/:id` (public/active)
+- `GET /api/users/me`, `PATCH /api/users/me` (authenticated profile)
+- `GET /api/crops` / `GET /api/crops/:id` (public)
 - `POST /api/crops`, `PATCH /api/crops/:id`, `DELETE /api/crops/:id` (admin)
 - `GET /api/batches` / `GET /api/batches/:id` (public)
-- `POST /api/batches`, `PATCH /api/batches/:id`, `DELETE /api/batches/:id` (operator/admin rules)
-- `POST /api/payments/init` (authenticated user, server-calculated totals)
-- `POST /api/payments/success` / `POST /api/payments/fail` / `POST /api/payments/cancel` (SSLCommerz callbacks)
-- `POST /api/payments/ipn` (SSLCommerz IPN)
-- `GET /api/orders/my` (user)
-- `GET /api/orders/operator` (operator)
-- `GET /api/orders/all` (admin)
-- `PATCH /api/orders/:id/status` (operator/admin status flow)
+- `GET /api/batches/my` (verified operator)
+- `GET /api/batches/:id/orders` (verified operator, own batch)
+- `POST /api/batches` (verified operator)
+- `PATCH /api/batches/:id` (verified operator, own open batch)
+- `PATCH /api/batches/:id/status` (verified operator, own batch; valid transitions)
+- `DELETE /api/batches/:id` (verified operator, own batch; eligibility rules apply)
+- `POST /api/orders` (buyer; creates pending order and returns SSLCommerz gateway URL)
+- `GET /api/orders/my`, `GET /api/orders/my/stats`, `GET /api/orders/my/:tranId` (buyer)
+- `POST /api/payment/success` / `POST /api/payment/fail` / `POST /api/payment/cancel` (SSLCommerz callbacks; also mounted under `/api/payments/*`)
+- `GET /api/payment/my` (buyer payment history)
+- `GET /api/operator/stats` (operator)
 - `GET /api/admin/stats` (admin)
-- `GET /api/admin/users`, `PATCH /api/admin/users/:id/role`, `PATCH /api/admin/users/:id/verify`
-- `GET /api/admin/payments`
-- `POST /api/ai/assistant` (server-side Gemini; supports guest/auth context)
+- `GET /api/admin/users` (admin, optional `role` filter)
+- `PATCH /api/admin/users/:id/verify` (admin; operator verification toggle)
+- `GET /api/admin/batches` (admin)
+- `GET /api/admin/payments` (admin)
+- `POST /api/ai/harvest-assistant` (buyer-only, server-side Gemini; real open-batch context only)
 
 ## SSLCommerz Sandbox / Live Notes
 
 - Payment amounts are calculated server-side (never trusted from client).
-- Success/fail/cancel/IPN handlers validate payment with SSLCommerz before confirming order/payment state.
+- Success callback validates payment with SSLCommerz (val_id/tran_id/amount/currency) before confirming order/payment state; fail/cancel callbacks update pending orders safely.
 - Idempotency/race-safe guards are applied for duplicate callbacks/validation.
 - `SSLCOMMERZ_IS_LIVE=false` keeps the integration in sandbox mode.
 - **Honest status:** real SSLCommerz sandbox end-to-end payment flow is **UNTESTED/BLOCKED in this workspace** because `SSLCOMMERZ_STORE_ID` and `SSLCOMMERZ_STORE_PASSWORD` are empty. The code wiring is present, but live sandbox confirmation requires valid credentials.
 
 ## Gemini Setup / Server-Side Key Rule
 
-- Gemini is called only from the server (`/api/ai/assistant`).
+- Gemini is called only from the server (`POST /api/ai/harvest-assistant`).
 - `GEMINI_API_KEY` and `GEMINI_MODEL` are server env vars only; the key must never be exposed to the client.
 - The client calls the server endpoint; it does not call Gemini directly.
 - Current workspace status: Gemini env names are configured locally (values not reported). Real Gemini API calls were verified during Phase 9 QA (HTTP 200) using the configured model.
