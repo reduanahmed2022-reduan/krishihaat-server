@@ -111,6 +111,19 @@ async function verifyRequest(auth: Auth, req: Request): Promise<void> {
   };
 }
 
+function isAuthenticationFailure(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const message = error.message.toLowerCase();
+  return (
+    message.includes('token') ||
+    message.includes('jwt') ||
+    message.includes('unauthorized') ||
+    message.includes('expired') ||
+    message.includes('signature') ||
+    message.includes('malformed')
+  );
+}
+
 export function createVerifyToken(auth: Auth): RequestHandler {
   return (req, _res, next) => {
     void verifyRequest(auth, req)
@@ -120,7 +133,12 @@ export function createVerifyToken(auth: Auth): RequestHandler {
           next(error);
           return;
         }
-        next(ApiError.unauthorized('Invalid or expired authentication token.'));
+        if (isAuthenticationFailure(error)) {
+          next(ApiError.unauthorized('Invalid or expired authentication token.'));
+          return;
+        }
+        // Unexpected server/database failure: let central error handler return 5xx.
+        next(error);
       });
   };
 }
