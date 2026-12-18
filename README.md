@@ -1,6 +1,6 @@
-# KrishiHaat Server
+﻿# KrishiHaat Server
 
-Backend API for KrishiHaat — a crop pre-order platform connecting farmer groups (operators) with buyers in Bangladesh.
+Backend API for KrishiHaat â€” a crop pre-order platform connecting farmer groups (operators) with buyers in Bangladesh.
 
 ## Overview
 
@@ -200,8 +200,8 @@ Wikimedia Commons fish images (exact-species, real photographs; per-file attribu
 | Rui Fish (River Fish / Rui) | Labeo rohita | https://commons.wikimedia.org/wiki/File:Labeo_rohita.JPG | https://upload.wikimedia.org/wikipedia/commons/d/d1/Labeo_rohita.JPG | Khalid Mahmood | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 |
 | Katla Fish | Gibelion catla (Catla catla) | https://commons.wikimedia.org/wiki/File:Catla_catla_India.jpg | https://upload.wikimedia.org/wikipedia/commons/3/38/Catla_catla_India.jpg | Siddharth Dasgupta | CC BY 3.0 | https://creativecommons.org/licenses/by/3.0 |
 | Hilsa Fish | Tenualosa ilisha | https://commons.wikimedia.org/wiki/File:Tenualosa_ilisha_(%E0%A6%87%E0%A6%B2%E0%A6%BF%E0%A6%B6),_taken_from_Chandpur_Fish_Market_(4).jpg | https://upload.wikimedia.org/wikipedia/commons/2/26/Tenualosa_ilisha_%28%E0%A6%87%E0%A6%B2%E0%A6%BF%E0%A6%B6%29%2C_taken_from_Chandpur_Fish_Market_%284%29.jpg | Nahid Sultan | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 |
-| Pangas Fish | Pangasianodon hypophthalmus | https://commons.wikimedia.org/wiki/File:Pangasianodon_hypophthalmus_in_Dong_Nai_river,_Vietnam.png | https://upload.wikimedia.org/wikipedia/commons/4/48/Pangasianodon_hypophthalmus_in_Dong_Nai_river%2C_Vietnam.png | Trương Minh Khải | CC0 1.0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en |
-| Tilapia Fish | Oreochromis niloticus | https://commons.wikimedia.org/wiki/File:Oreochromis-niloticus-Nairobi.JPG | https://upload.wikimedia.org/wikipedia/commons/b/b3/Oreochromis-niloticus-Nairobi.JPG | Bjørn Christian Tørrissen | CC BY-SA 3.0 | https://creativecommons.org/licenses/by-sa/3.0 |
+| Pangas Fish | Pangasianodon hypophthalmus | https://commons.wikimedia.org/wiki/File:Pangasianodon_hypophthalmus_in_Dong_Nai_river,_Vietnam.png | https://upload.wikimedia.org/wikipedia/commons/4/48/Pangasianodon_hypophthalmus_in_Dong_Nai_river%2C_Vietnam.png | TrÆ°Æ¡ng Minh Kháº£i | CC0 1.0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en |
+| Tilapia Fish | Oreochromis niloticus | https://commons.wikimedia.org/wiki/File:Oreochromis-niloticus-Nairobi.JPG | https://upload.wikimedia.org/wikipedia/commons/b/b3/Oreochromis-niloticus-Nairobi.JPG | BjÃ¸rn Christian TÃ¸rrissen | CC BY-SA 3.0 | https://creativecommons.org/licenses/by-sa/3.0 |
 | Koi Fish | Anabas testudineus | https://commons.wikimedia.org/wiki/File:Anabas_testudineus.png | https://upload.wikimedia.org/wikipedia/commons/f/f0/Anabas_testudineus.png | Sahat Ratmuangkhwang (https://www.fishbase.se/photos/PicturesSummary.php?resultPage=1&ID=495&what=species&showAll=yes) | CC BY 3.0 | https://creativecommons.org/licenses/by/3.0 |
 | Shing Fish | Heteropneustes fossilis | https://commons.wikimedia.org/wiki/File:Heteropneustes_fossilis_(Stinging_catfish).jpg | https://upload.wikimedia.org/wikipedia/commons/5/5a/Heteropneustes_fossilis_%28Stinging_catfish%29.jpg | Salil Kumar Mukherjee | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 |
 | Pabda Fish | Ompok pabda | https://commons.wikimedia.org/wiki/File:Ompok_pabda_20020400.jpg | https://upload.wikimedia.org/wikipedia/commons/7/7d/Ompok_pabda_20020400.jpg | Biswarup Ganguly | CC BY 3.0 | https://creativecommons.org/licenses/by/3.0 |
@@ -224,8 +224,12 @@ Notes:
 
 - Real SSLCommerz sandbox end-to-end test is **blocked** until valid Store ID/Password are provided.
 - Live deployment was not performed.
-- No public live URL / GitHub repo URL is claimed in this README.
+
+## Repositories
+- Client: https://github.com/reduanahmed2022-reduan/krishihaat-client
+- Server: https://github.com/reduanahmed2022-reduan/krishihaat-server
 - Google sign-in requires valid Google OAuth credentials and correct redirect/origin configuration.
 - Final submission should confirm deployed env vars and run seed on the deployed database.
 
 UI auth page image (Unsplash License, https://unsplash.com/license): https://images.unsplash.com/photo-1464226184884-fa280b87c399?auto=format&fit=crop&w=1600&q=80 (fresh farm produce crates)
+
