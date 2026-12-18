@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { BATCH_STATUSES, PAYMENT_RECORD_STATUSES, ROLES } from '../../config/constants';
 import { ApiError } from '../../utils/ApiError';
-import { listAdminBatches, listAdminPayments, listAdminUsers, setOperatorVerification } from './admin.service';
+import { getAdminStats, listAdminBatches, listAdminPayments, listAdminUsers, setOperatorVerification } from './admin.service';
 
 const usersQuerySchema = z.object({
   role: z.enum([ROLES.user, ROLES.operator, ROLES.admin]).optional(),
@@ -55,5 +55,12 @@ export const getPayments: RequestHandler = (req, res, next) => {
     if (!parsed.success) throw ApiError.badRequest(parsed.error.issues[0]?.message ?? 'Invalid query.');
     const result = await listAdminPayments(parsed.data.status);
     res.status(200).json({ success: true, data: result.data, totalValidRevenue: result.totalValidRevenue });
+  })().catch(next);
+};
+
+export const getStats: RequestHandler = (_req, res, next) => {
+  void (async () => {
+    const stats = await getAdminStats();
+    res.status(200).json({ success: true, data: stats });
   })().catch(next);
 };

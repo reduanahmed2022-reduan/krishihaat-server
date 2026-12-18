@@ -20,6 +20,14 @@ export interface AdminPaymentRow {
   id: string; tranId: string; buyerEmail: string; operatorEmail: string; cropName: string; batchTitle: string; amount: number; cardType: string; status: string; createdAt: string | null;
 }
 export interface AdminPaymentsResult { data: AdminPaymentRow[]; totalValidRevenue: number; }
+export interface AdminStats {
+  totalUsers: number;
+  totalOperators: number;
+  operatorsWaitingVerification: number;
+  totalBatches: number;
+  totalRevenueBdt: number;
+  revenueByCategory: Array<{ category: string; revenue: number }>;
+}
 
 function getDb() {
   const db = mongoose.connection.db;
@@ -125,4 +133,35 @@ export async function listAdminPayments(status?: PaymentStatusFilter): Promise<A
     { $group: { _id: null, totalValidRevenue: { $sum: '$amount' } } },
   ]);
   return { data, totalValidRevenue: totalAgg[0]?.totalValidRevenue ?? 0 };
+}
+
+export async function getAdminStats(): Promise<AdminStats> {
+  const db = getDb();
+  const [totalUsers, totalOperators, operatorsWaitingVerification, totalBatches, revenueAgg, revenueByCategory] = await Promise.all([
+    db.collection('user').countDocuments({ role: ROLES.user }),
+    db.collection('user').countDocuments({ role: ROLES.operator }),
+    db.collection('user').countDocuments({ role: ROLES.operator, isVerified: { $ne: true } }),
+    BatchModel.countDocuments({}),
+    PaymentModel.aggregate<{ totalRevenueBdt: number }>([
+      { $match: { status: PAYMENT_RECORD_STATUSES.valid } },
+      { $group: { _id: null, totalRevenueBdt: { $sum: '$amount' } } },
+    ]),
+    PaymentModel.aggregate<{ category: string; revenue: number }>([
+      { $match: { status: PAYMENT_RECORD_STATUSES.valid } },
+      { $lookup: { from: 'batches', localField: 'batchId', foreignField: '_id', as: 'batch' } },
+      { $unwind: '$batch' },
+      { $group: { _id: '$batch.category', revenue: { $sum: '$amount' } } },
+      { $sort: { revenue: -1, _id: 1 } },
+      { $project: { _id: 0, category: '$_id', revenue: 1 } },
+    ]),
+  ]);
+
+  return {
+    totalUsers,
+    totalOperators,
+    operatorsWaitingVerification,
+    totalBatches,
+    totalRevenueBdt: revenueAgg[0]?.totalRevenueBdt ?? 0,
+    revenueByCategory,
+  };
 }
