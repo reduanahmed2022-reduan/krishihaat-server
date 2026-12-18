@@ -1,7 +1,7 @@
 ﻿import type { RequestHandler } from 'express';
 
 import { ApiError } from '../../utils/ApiError';
-import { createOrder, getMyOrderByTranId, listMyOrders } from './order.service';
+import { createOrder, getMyOrderByTranId, getMyOrderStats, listMyOrders } from './order.service';
 import { initPaymentForOrder } from '../payment/payment.service';
 
 export const postOrder: RequestHandler = (req, res, next) => {
@@ -52,6 +52,17 @@ export const getMyOrders: RequestHandler = (req, res, next) => {
 
     const orders = await listMyOrders(req.authUser, req.query);
     res.status(200).json({ success: true, data: orders });
+  })().catch(next);
+};
+
+export const getMyOrderStatsHandler: RequestHandler = (req, res, next) => {
+  void (async () => {
+    if (!req.authUser) {
+      throw ApiError.unauthorized('Authentication is required.');
+    }
+
+    const stats = await getMyOrderStats(req.authUser);
+    res.status(200).json({ success: true, data: stats });
   })().catch(next);
 };
 

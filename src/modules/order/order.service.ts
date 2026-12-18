@@ -32,6 +32,13 @@ export interface OrderResponse {
   createdAt: string | null;
 }
 
+export interface BuyerOrderStats {
+  totalOrders: number;
+  activeOrders: number;
+  totalKgPurchased: number;
+  totalSpentBdt: number;
+}
+
 interface OrderRecord {
   _id: unknown;
   batchId: unknown;
@@ -188,6 +195,68 @@ export async function listMyOrders(
   return orders.map((order) => toResponse(order));
 }
 
+export async function getMyOrderStats(authUser: AuthUser): Promise<BuyerOrderStats> {
+  const buyerEmail = authUser.email.toLowerCase();
+  const paidCountedStatuses = [ORDER_STATUSES.confirmed, ORDER_STATUSES.dispatched, ORDER_STATUSES.delivered];
+  const activeStatuses = [ORDER_STATUSES.confirmed, ORDER_STATUSES.dispatched];
+
+  const result = await OrderModel.aggregate<{
+    totalOrders: number;
+    activeOrders: number;
+    totalKgPurchased: number;
+    totalSpentBdt: number;
+  }>([
+    { $match: { buyerEmail } },
+    {
+      $group: {
+        _id: null,
+        totalOrders: { $sum: 1 },
+        activeOrders: {
+          $sum: {
+            $cond: [{ $in: ['$status', activeStatuses] }, 1, 0],
+          },
+        },
+        totalKgPurchased: {
+          $sum: {
+            $cond: [
+              {
+                $and: [
+                  { $eq: ['$paymentStatus', PAYMENT_STATUSES.paid] },
+                  { $in: ['$status', paidCountedStatuses] },
+                ],
+              },
+              '$quantityKg',
+              0,
+            ],
+          },
+        },
+        totalSpentBdt: {
+          $sum: {
+            $cond: [
+              {
+                $and: [
+                  { $eq: ['$paymentStatus', PAYMENT_STATUSES.paid] },
+                  { $in: ['$status', paidCountedStatuses] },
+                ],
+              },
+              '$totalAmount',
+              0,
+            ],
+          },
+        },
+      },
+    },
+  ]);
+
+  const stats = result[0];
+  return {
+    totalOrders: stats?.totalOrders ?? 0,
+    activeOrders: stats?.activeOrders ?? 0,
+    totalKgPurchased: stats?.totalKgPurchased ?? 0,
+    totalSpentBdt: stats?.totalSpentBdt ?? 0,
+  };
+}
+
 export async function getMyOrderByTranId(
   authUser: AuthUser,
   tranId: string,
@@ -214,4 +283,3 @@ export async function getOrderByTranId(tranId: string): Promise<OrderDocument | 
   if (!safeTranId) return null;
   return OrderModel.findOne({ tranId: safeTranId });
 }
-
