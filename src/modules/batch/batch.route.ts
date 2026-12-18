@@ -1,12 +1,18 @@
 import { Router } from 'express';
+import type { RequestHandler } from 'express';
 
-import { getBatchById, getBatches } from './batch.controller';
+import { verifyOperator } from '../../middlewares/verifyOperator';
+import { deleteBatch, getBatchById, getBatches, getMyBatches, patchBatch, postBatch } from './batch.controller';
 
-export function createBatchRouter(): Router {
+export function createBatchRouter(verifyToken: RequestHandler): Router {
   const router = Router();
 
   router.get('/', getBatches);
+  router.get('/my', verifyToken, verifyOperator, getMyBatches);
   router.get('/:id', getBatchById);
+  router.post('/', verifyToken, verifyOperator, postBatch);
+  router.patch('/:id', verifyToken, verifyOperator, patchBatch);
+  router.delete('/:id', verifyToken, verifyOperator, deleteBatch);
 
   return router;
 }

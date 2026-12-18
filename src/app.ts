@@ -39,7 +39,7 @@ export function createApp(auth: Auth): Express {
 
   app.get('/api/health', healthCheck);
   app.use('/api/crops', createCropRouter(verifyToken));
-  app.use('/api/batches', createBatchRouter());
+  app.use('/api/batches', createBatchRouter(verifyToken));
   app.use('/api/orders', createOrderRouter(verifyToken));
   app.use('/api/payment', createPaymentRouter(verifyToken));
   app.use('/api/payments', createPaymentRouter(verifyToken));

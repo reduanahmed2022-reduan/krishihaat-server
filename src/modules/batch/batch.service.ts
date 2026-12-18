@@ -73,6 +73,31 @@ export interface BatchListResult {
   totalPages: number;
 }
 
+interface UserIdentityRecord {
+  name?: unknown;
+  email?: unknown;
+  farmName?: unknown;
+}
+
+interface OrderRecord {
+  quantityKg?: unknown;
+  status?: unknown;
+  paymentStatus?: unknown;
+}
+
+export interface DeleteEligibility {
+  allowed: boolean;
+  reason: string | null;
+}
+
+function getDb() {
+  const db = mongoose.connection.db;
+  if (!db) {
+    throw new Error('Database connection is not available.');
+  }
+  return db;
+}
+
 function toResponse(record: BatchRecord | BatchDocument): BatchResponse {
   const batch =
     'toObject' in record ? (record.toObject() as unknown as BatchRecord) : record;
@@ -161,37 +186,12 @@ export async function getPublicBatch(rawId: string): Promise<BatchResponse> {
   return toResponse(record);
 }
 
-interface UserIdentityRecord {
-  name?: unknown;
-  email?: unknown;
-  farmName?: unknown;
-}
-
-interface OrderRecord {
-  quantityKg?: unknown;
-  status?: unknown;
-  paymentStatus?: unknown;
-}
-
-export interface DeleteEligibility {
-  allowed: boolean;
-  reason: string | null;
-}
-
-function getDb() {
-  const db = mongoose.connection.db;
-  if (!db) {
-    throw new Error('Database connection is not available.');
-  }
-  return db;
-}
-
 export function assertVerifiedOperator(authUser: AuthUser): void {
   if (authUser.role !== ROLES.operator) {
     throw ApiError.forbidden('Only operators can manage batches.');
   }
   if (!authUser.isVerified) {
-    throw ApiError.forbidden('Your operator account is not verified yet.');
+    throw ApiError.forbidden('Your operator account must be verified by an admin before you can manage batches.');
   }
 }
 
@@ -277,6 +277,7 @@ export async function getSoldKg(batchId: string | Types.ObjectId): Promise<numbe
       status: { $in: [ORDER_STATUSES.confirmed, ORDER_STATUSES.dispatched, ORDER_STATUSES.delivered] },
       paymentStatus: { $in: [PAYMENT_STATUSES.paid, PAYMENT_STATUSES.refundPending] },
     })
+    .project({ quantityKg: 1 })
     .toArray();
 
   return orders.reduce((total, order) => {
@@ -309,6 +310,23 @@ export async function createOperatorBatch(
   return toResponse(created);
 }
 
+export async function listMyBatches(authUser: AuthUser): Promise<BatchResponse[]> {
+  const records = await BatchModel.find({ operatorEmail: authUser.email.toLowerCase() })
+    .sort({ createdAt: -1, _id: -1 })
+    .lean<BatchRecord[]>();
+  return records.map(toResponse);
+}
+
+async function getOwnedBatch(authUser: AuthUser, rawBatchId: string): Promise<{ batch: BatchDocument; batchId: Types.ObjectId }> {
+  const batchId = parseObjectId(rawBatchId, 'batch ID');
+  const batch = await BatchModel.findById<BatchDocument | null>(batchId);
+  if (!batch) {
+    throw ApiError.notFound('Batch not found.');
+  }
+  assertBatchOwnership(authUser, batch);
+  return { batch, batchId };
+}
+
 export async function updateOperatorBatch(
   authUser: AuthUser,
   rawBatchId: string,
@@ -316,13 +334,7 @@ export async function updateOperatorBatch(
 ): Promise<BatchResponse> {
   assertVerifiedOperator(authUser);
   const parsed = parseUpdateInput(input);
-  const batchId = parseObjectId(rawBatchId, 'batch ID');
-  const batch = await BatchModel.findById<BatchDocument | null>(batchId);
-
-  if (!batch) {
-    throw ApiError.notFound('Batch not found.');
-  }
-  assertBatchOwnership(authUser, batch);
+  const { batch, batchId } = await getOwnedBatch(authUser, rawBatchId);
   assertOpenForEdit(batch);
 
   const update: Record<string, unknown> = {};
@@ -410,13 +422,7 @@ export async function deleteOperatorBatch(
   rawBatchId: string,
 ): Promise<{ id: string }> {
   assertVerifiedOperator(authUser);
-  const batchId = parseObjectId(rawBatchId, 'batch ID');
-  const batch = await BatchModel.findById<BatchDocument | null>(batchId);
-
-  if (!batch) {
-    throw ApiError.notFound('Batch not found.');
-  }
-  assertBatchOwnership(authUser, batch);
+  const { batchId } = await getOwnedBatch(authUser, rawBatchId);
 
   const eligibility = await checkBatchDeleteEligibility(batchId, authUser);
   if (!eligibility.allowed) {
@@ -429,4 +435,9 @@ export async function deleteOperatorBatch(
   }
 
   return { id: batchId.toHexString() };
+}
+
+export async function getOwnedBatchForOperator(authUser: AuthUser, rawBatchId: string): Promise<BatchDocument> {
+  const { batch } = await getOwnedBatch(authUser, rawBatchId);
+  return batch;
 }
