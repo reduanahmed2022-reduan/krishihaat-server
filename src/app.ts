@@ -2,6 +2,7 @@
 import { toNodeHandler } from 'better-auth/node';
 
 import type { Auth } from './config/auth';
+import { env } from './config/env';
 import { corsMiddleware } from './middlewares/cors';
 import { errorHandler } from './middlewares/errorHandler';
 import { notFound } from './middlewares/notFound';
@@ -17,6 +18,11 @@ import { createUserRouter } from './modules/user/user.route';
 
 export function createApp(auth: Auth): Express {
   const app = express();
+
+  if (env.TRUST_PROXY === '1') {
+    // Trust a single reverse proxy hop (deployment). Do not trust all proxies.
+    app.set('trust proxy', 1);
+  }
 
   app.disable('x-powered-by');
   app.use(corsMiddleware);

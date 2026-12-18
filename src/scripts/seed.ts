@@ -297,6 +297,7 @@ async function main(): Promise<void> {
     PaymentModel.countDocuments({}),
   ]);
 
+  // eslint-disable-next-line no-console -- CLI seed summary output
   console.log(JSON.stringify({ ok: true, counts: { users: userCount, crops: cropCount, batches: batchCount, orders: orderCount, payments: paymentCount }, imageSource: SEED_IMAGE_DOC }));
   await mongoose.disconnect();
   process.exit(0);

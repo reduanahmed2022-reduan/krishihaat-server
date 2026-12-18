@@ -20,6 +20,7 @@ const envSchema = z.object({
   SEED_OPERATOR_PASSWORD: z.string().trim().default(''),
   SEED_USER_EMAIL: z.string().trim().default(''),
   SEED_USER_PASSWORD: z.string().trim().default(''),
+  TRUST_PROXY: z.string().trim().default(''),
 });
 
 export type Env = z.infer<typeof envSchema>;
