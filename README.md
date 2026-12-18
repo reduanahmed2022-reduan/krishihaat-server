@@ -1,0 +1,176 @@
+# KrishiHaat Server
+
+Backend API for KrishiHaat — a crop pre-order platform connecting farmer groups (operators) with buyers in Bangladesh.
+
+## Overview
+
+- Node.js + Express + TypeScript API
+- MongoDB + Mongoose data models
+- Better Auth (email/password + Google sign-in) with MongoDB adapter
+- SSLCommerz payment gateway integration (sandbox-ready wiring; real sandbox test blocked by missing credentials)
+- Gemini AI assistant endpoint (server-side only)
+- Role-based access: `user`, `operator`, `admin`
+
+## Tech Stack
+
+- Runtime: Node.js, Express 5, TypeScript
+- Database: MongoDB (Mongoose)
+- Auth: Better Auth (`better-auth`) with JWT plugin
+- Validation: Zod
+- Security: Helmet, CORS, cookie-based session handling
+- Payments: SSLCommerz (server-side initiation/validation/callback handling)
+- AI: Google Gemini via `@google/genai` (server-side only)
+
+## Setup / Run
+
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Create `krishihaat-server/.env` from `.env.example` and fill values locally (never commit `.env`).
+3. Build:
+   ```bash
+   npm run build
+   ```
+4. Start (production-style local run):
+   ```bash
+   npm start
+   ```
+5. Dev (build + run):
+   ```bash
+   npm run dev
+   ```
+
+## Environment Variables (names only)
+
+Configure these in `krishihaat-server/.env` (values must not be committed):
+
+- `PORT`
+- `NODE_ENV`
+- `MONGODB_URI`
+- `BETTER_AUTH_SECRET`
+- `BETTER_AUTH_URL`
+- `CLIENT_URL`
+- `GOOGLE_CLIENT_ID`
+- `GOOGLE_CLIENT_SECRET`
+- `SSLCOMMERZ_STORE_ID`
+- `SSLCOMMERZ_STORE_PASSWORD`
+- `SSLCOMMERZ_IS_LIVE`
+- `GEMINI_API_KEY`
+- `GEMINI_MODEL`
+- `SEED_ADMIN_EMAIL`
+- `SEED_ADMIN_PASSWORD`
+- `SEED_OPERATOR_EMAIL`
+- `SEED_OPERATOR_PASSWORD`
+- `SEED_USER_EMAIL`
+- `SEED_USER_PASSWORD`
+
+## Seed
+
+Run the idempotent seed:
+
+```bash
+npm run seed
+```
+
+What the seed does (idempotent upserts; safe to run multiple times):
+- Creates/ensures 1 Admin, 1 verified Operator, and 1 User from `SEED_ADMIN_*`, `SEED_OPERATOR_*`, `SEED_USER_*` env vars.
+- Creates/ensures a second verified operator for realistic marketplace data (no password exposed/committed).
+- Creates/ensures at least 8 active crop categories.
+- Creates/ensures 10+ harvest batches (open/available, sold-out open with `availableKg=0`, dispatched, delivered).
+- Creates/ensures a few paid orders with matching `VALID` payment records.
+- Reconciles seeded batch `availableKg` from paid confirmed/dispatched/delivered order quantities.
+
+Seed safety:
+- Uses Better Auth sign-up/password hashing flow for auth users (no plain-text password storage).
+- Admin role and operator verification are set only by controlled server-side seed logic.
+- Does not print/log/commit secret values.
+
+## Auth / Roles / Key API Endpoints
+
+### Auth (Better Auth)
+- `POST /api/auth/sign-up/email` (Better Auth)
+- `POST /api/auth/sign-in/email` (Better Auth)
+- `POST /api/auth/sign-out` (Better Auth)
+- `GET /api/auth/get-session` (Better Auth)
+- Google social sign-in via Better Auth (requires configured Google credentials)
+
+### App endpoints
+- `GET /api/health`
+- `GET /api/me` (current user profile/role)
+- `GET /api/crops` / `GET /api/crops/:id` (public/active)
+- `POST /api/crops`, `PATCH /api/crops/:id`, `DELETE /api/crops/:id` (admin)
+- `GET /api/batches` / `GET /api/batches/:id` (public)
+- `POST /api/batches`, `PATCH /api/batches/:id`, `DELETE /api/batches/:id` (operator/admin rules)
+- `POST /api/payments/init` (authenticated user, server-calculated totals)
+- `POST /api/payments/success` / `POST /api/payments/fail` / `POST /api/payments/cancel` (SSLCommerz callbacks)
+- `POST /api/payments/ipn` (SSLCommerz IPN)
+- `GET /api/orders/my` (user)
+- `GET /api/orders/operator` (operator)
+- `GET /api/orders/all` (admin)
+- `PATCH /api/orders/:id/status` (operator/admin status flow)
+- `GET /api/admin/stats` (admin)
+- `GET /api/admin/users`, `PATCH /api/admin/users/:id/role`, `PATCH /api/admin/users/:id/verify`
+- `GET /api/admin/payments`
+- `POST /api/ai/assistant` (server-side Gemini; supports guest/auth context)
+
+## SSLCommerz Sandbox / Live Notes
+
+- Payment amounts are calculated server-side (never trusted from client).
+- Success/fail/cancel/IPN handlers validate payment with SSLCommerz before confirming order/payment state.
+- Idempotency/race-safe guards are applied for duplicate callbacks/validation.
+- `SSLCOMMERZ_IS_LIVE=false` keeps the integration in sandbox mode.
+- **Honest status:** real SSLCommerz sandbox end-to-end payment flow is **UNTESTED/BLOCKED in this workspace** because `SSLCOMMERZ_STORE_ID` and `SSLCOMMERZ_STORE_PASSWORD` are empty. The code wiring is present, but live sandbox confirmation requires valid credentials.
+
+## Gemini Setup / Server-Side Key Rule
+
+- Gemini is called only from the server (`/api/ai/assistant`).
+- `GEMINI_API_KEY` and `GEMINI_MODEL` are server env vars only; the key must never be exposed to the client.
+- The client calls the server endpoint; it does not call Gemini directly.
+- Current workspace status: Gemini env names are configured locally (values not reported). Real Gemini API calls were verified during Phase 9 QA (HTTP 200) using the configured model.
+
+## Seeded Image Sources / Licence
+
+Seed/demo images use real photographs from Unsplash (Unsplash License: free to use). Source/licence: https://unsplash.com/license
+
+Seeded image URLs (crop/batch records):
+
+| Use | Name | Image URL |
+|---|---|---|
+| Crop | Himsagar Mango | https://images.unsplash.com/photo-1553279768-865429fa0078?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Crop | Summer Tomato | https://images.unsplash.com/photo-1546094096-0df4bcaaa337?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Crop | Aman Rice | https://images.unsplash.com/photo-1536304993881-ff6e9eefa2a6?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Crop | Deshi Potato | https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Crop | Katra Litchi | https://images.unsplash.com/photo-1622206151226-18ca2c9ab4a1?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Crop | Dry Red Chilli | https://images.unsplash.com/photo-1583119022894-919a68a3d0e3?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Crop | Mustard Honey | https://images.unsplash.com/photo-1587049352846-4a222e784d38?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Crop | River Fish (Rui) | https://images.unsplash.com/photo-1534043464124-3be32fe000c9?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Rajshahi Himsagar Mango - Early Harvest | https://images.unsplash.com/photo-1605027990121-cbae9e0642df?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Rajshahi Himsagar Mango - Family Pack | https://images.unsplash.com/photo-1601493700631-2b16ec4b4716?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Bogura Summer Tomato - Morning Pick | https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Naogaon Aman Rice - New Season | https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Munshiganj Deshi Potato - Field Lot | https://images.unsplash.com/photo-1590165482129-1b8b27698780?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Dinajpur Katra Litchi - Orchard Batch | https://images.unsplash.com/photo-1622206151226-18ca2c9ab4a1?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Barishal Mustard Honey - Winter Collection | https://images.unsplash.com/photo-1471943311424-646960669fbc?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Jashore Dry Red Chilli - Sorted Lot | https://images.unsplash.com/photo-1601648764658-cf37e8c89b70?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Patuakhali River Fish (Rui) - Morning Catch | https://images.unsplash.com/photo-1510130387422-82bed34b37e9?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Rajshahi Himsagar Mango - Dispatched Batch | https://images.unsplash.com/photo-1591073113125-e46713c829ed?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Barishal Mustard Honey - Delivered Batch | https://images.unsplash.com/photo-1558642452-9d2a7deb7f62?auto=format&fit=crop&w=1200&h=800&q=80 |
+
+## Deployment Preparation (no deployment performed)
+
+- Backend can be deployed to a Node-compatible host (e.g., Render/Railway/Fly/VM) with MongoDB Atlas or managed MongoDB.
+- Set all env vars by name (above) in the host's secret manager; do not commit `.env`.
+- Set `BETTER_AUTH_URL` to the deployed server URL and `CLIENT_URL` to the deployed client URL.
+- Set `SSLCOMMERZ_IS_LIVE` appropriately and configure valid SSLCommerz credentials before claiming payment flow works.
+- Run `npm run build` then `npm start` (or equivalent process manager).
+- Run `npm run seed` once against the target DB after env vars are configured.
+- Do not expose Gemini key to client; keep `GEMINI_API_KEY` server-only.
+
+## Known Limitations / Pending Manual Steps
+
+- Real SSLCommerz sandbox end-to-end test is **blocked** until valid Store ID/Password are provided.
+- Live deployment was not performed.
+- No public live URL / GitHub repo URL is claimed in this README.
+- Google sign-in requires valid Google OAuth credentials and correct redirect/origin configuration.
+- Final submission should confirm deployed env vars and run seed on the deployed database.
