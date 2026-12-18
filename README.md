@@ -210,6 +210,17 @@ Notes:
 - Fish images were selected from Wikimedia Commons file pages that identify the exact species. No visually-close/species-uncertain stock photo was used.
 - CC BY/CC BY-SA images retain author and licence attribution as listed above; CC BY-SA files remain share-alike under their stated licence when reused/adapted. CC0 has no attribution requirement but source is documented.
 
+Public page Unsplash images (design Pass 2; Unsplash License, https://unsplash.com/license):
+
+| Usage | Direct image URL |
+|---|---|
+| Home hero (farm field) | https://images.unsplash.com/photo-1500937386664-56d1dfef3854?auto=format&fit=crop&w=1600&h=1200&q=80 |
+| Home seasonal story (harvest produce) | https://images.unsplash.com/photo-1464226184884-fa280b87c399?auto=format&fit=crop&w=1200&h=1500&q=80 |
+| Home seasonal story (farmer/produce) | https://images.unsplash.com/photo-1595855759920-86582396756a?auto=format&fit=crop&w=900&h=700&q=80 |
+| Home/About farm story (farmer in field) | https://images.unsplash.com/photo-1523741543316-beb7fc7023d8?auto=format&fit=crop&w=1200&h=1500&q=80 |
+| About page farm story (harvest carry) | https://images.unsplash.com/photo-1605000797499-95a51c5269ae?auto=format&fit=crop&w=1200&h=1500&q=80 |
+| About page field rows | https://images.unsplash.com/photo-1574943320219-553eb213f72d?auto=format&fit=crop&w=1200&h=900&q=80 |
+
 ## Deployment Preparation (no deployment performed)
 
 - Backend can be deployed to a Node-compatible host (e.g., Render/Railway/Fly/VM) with MongoDB Atlas or managed MongoDB.
