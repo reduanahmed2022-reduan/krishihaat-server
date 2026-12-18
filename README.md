@@ -161,6 +161,36 @@ Seeded image URLs (crop/batch records):
 | Batch | Patuakhali River Fish (Rui) - Morning Catch | https://images.unsplash.com/photo-1510130387422-82bed34b37e9?auto=format&fit=crop&w=1200&h=800&q=80 |
 | Batch | Rajshahi Himsagar Mango - Dispatched Batch | https://images.unsplash.com/photo-1591073113125-e46713c829ed?auto=format&fit=crop&w=1200&h=800&q=80 |
 | Batch | Barishal Mustard Honey - Delivered Batch | https://images.unsplash.com/photo-1558642452-9d2a7deb7f62?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Crop | Miniket Rice | https://images.unsplash.com/photo-1516684732162-798a0062be99?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Crop | Nazirshail Rice | https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Crop | Kataribhog Rice | https://images.unsplash.com/photo-1596560548464-f010549b84d7?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Crop | BRRI Dhan28 Rice | https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Crop | Red Onion | https://images.unsplash.com/photo-1618512496248-a07fe83aa8cb?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Crop | Potato | https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Crop | Tomato | https://images.unsplash.com/photo-1546094096-0df4bcaaa337?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Crop | Brinjal | https://images.unsplash.com/photo-1615484477778-ca3b77940c25?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Crop | Cauliflower | https://images.unsplash.com/photo-1568584711075-3d021a7c3ca3?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Crop | Cabbage | https://images.unsplash.com/photo-1594282486552-05b4d80fbb9f?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Crop | Carrot | https://images.unsplash.com/photo-1598170845058-32b9d6a5da37?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Crop | Cucumber | https://images.unsplash.com/photo-1449300079323-02e209d9d3a6?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Crop | Green Chili | https://images.unsplash.com/photo-1583119022894-919a68a3d0e3?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Crop | Pumpkin | https://images.unsplash.com/photo-1570586437263-ab629fccc818?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Crop | Okra | https://images.unsplash.com/photo-1425543103986-22abb7d7e8d2?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Sherpur Miniket Rice - Clean Grain Lot | https://images.unsplash.com/photo-1516684732162-798a0062be99?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Naogaon Nazirshail Rice - Aromatic Batch | https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Dinajpur Kataribhog Rice - Fragrant Harvest | https://images.unsplash.com/photo-1596560548464-f010549b84d7?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Kushtia BRRI Dhan28 Rice - Parboiled Lot | https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Pabna Red Onion - Field Fresh Lot | https://images.unsplash.com/photo-1618512496248-a07fe83aa8cb?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Joypurhat Potato - Winter Harvest | https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Jashore Tomato - Ripe Field Batch | https://images.unsplash.com/photo-1546094096-0df4bcaaa337?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Narsingdi Brinjal - Fresh Morning Lot | https://images.unsplash.com/photo-1615484477778-ca3b77940c25?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Tangail Cauliflower - Winter Field Lot | https://images.unsplash.com/photo-1568584711075-3d021a7c3ca3?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Rangpur Cabbage - Green Harvest | https://images.unsplash.com/photo-1594282486552-05b4d80fbb9f?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Manikganj Carrot - Sweet Winter Batch | https://images.unsplash.com/photo-1598170845058-32b9d6a5da37?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Comilla Cucumber - Fresh Field Batch | https://images.unsplash.com/photo-1449300079323-02e209d9d3a6?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Bogra Green Chili - Fresh Spice Lot | https://images.unsplash.com/photo-1583119022894-919a68a3d0e3?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Gazipur Pumpkin - Mature Harvest Lot | https://images.unsplash.com/photo-1570586437263-ab629fccc818?auto=format&fit=crop&w=1200&h=800&q=80 |
+| Batch | Mymensingh Okra - Tender Green Batch | https://images.unsplash.com/photo-1425543103986-22abb7d7e8d2?auto=format&fit=crop&w=1200&h=800&q=80 |
 
 ## Deployment Preparation (no deployment performed)
 
