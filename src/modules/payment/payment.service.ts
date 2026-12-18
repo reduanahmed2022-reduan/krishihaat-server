@@ -247,26 +247,6 @@ export async function handlePaymentSuccess(payload: SslCallbackPayload): Promise
     };
   }
 
-  const upsert = await PaymentModel.updateOne(
-    { tranId: order.tranId, status: PAYMENT_RECORD_STATUSES.valid },
-    {
-      $setOnInsert: {
-        orderId: order._id,
-        batchId: order.batchId,
-        tranId: order.tranId,
-        valId: validationValId,
-        amount: order.totalAmount,
-        currency: 'BDT',
-        status: PAYMENT_RECORD_STATUSES.valid,
-        cardType: readString(validation.card_type) || readString(payload.card_type),
-        buyerEmail: order.buyerEmail,
-        operatorEmail: order.operatorEmail,
-        cropName: order.cropName,
-      },
-    },
-    { upsert: true },
-  );
-
   const finalizeValidPayment = async (target: OrderDocument): Promise<CallbackResult> => {
     const fresh: OrderDocument | null = await OrderModel.findById(target._id);
     if (!fresh) return successRedirectForOrder(target);
@@ -297,11 +277,61 @@ export async function handlePaymentSuccess(payload: SslCallbackPayload): Promise
     return successRedirectForOrder(finalized ?? fresh);
   };
 
-  if (upsert.upsertedCount === 0) {
-    return finalizeValidPayment(order);
+  try {
+    await PaymentModel.updateOne(
+      { tranId: order.tranId, status: PAYMENT_RECORD_STATUSES.valid },
+      {
+        $setOnInsert: {
+          orderId: order._id,
+          batchId: order.batchId,
+          tranId: order.tranId,
+          valId: validationValId,
+          amount: order.totalAmount,
+          currency: 'BDT',
+          status: PAYMENT_RECORD_STATUSES.valid,
+          cardType: readString(validation.card_type) || readString(payload.card_type),
+          buyerEmail: order.buyerEmail,
+          operatorEmail: order.operatorEmail,
+          cropName: order.cropName,
+        },
+      },
+      { upsert: true },
+    );
+  } catch (error: unknown) {
+    const code = (error as { code?: unknown })?.code;
+    if (code !== 11000) {
+      throw error;
+    }
+    // Duplicate VALID payment record (race): treat as idempotent.
   }
 
   return finalizeValidPayment(order);
+}
+
+async function tryValidateCallback(
+  order: OrderDocument,
+  payload: SslCallbackPayload,
+): Promise<'valid' | 'invalid' | 'inconclusive'> {
+  const valId = readString(payload.val_id);
+  if (!valId) return 'inconclusive';
+
+  try {
+    const validation = await validateSslCommerzPayment(valId);
+    const validationStatus = readString(validation.status).toUpperCase();
+    const validationTranId = readString(validation.tran_id);
+    const validationCurrency = readString(validation.currency).toUpperCase();
+
+    const isValid =
+      (validationStatus === 'VALID' || validationStatus === 'VALIDATED') &&
+      validationTranId === order.tranId &&
+      validationCurrency === 'BDT' &&
+      amountsMatch(order.totalAmount, validation.amount);
+
+    return isValid ? 'valid' : 'invalid';
+  } catch {
+    // Validation unavailable - do not guess.
+    return 'inconclusive';
+  }
 }
 
 export async function handlePaymentFail(payload: SslCallbackPayload): Promise<CallbackResult> {
@@ -318,13 +348,28 @@ export async function handlePaymentFail(payload: SslCallbackPayload): Promise<Ca
     return successRedirectForOrder(order);
   }
 
-  await ensureFailedOrCancelledRecord(order, PAYMENT_RECORD_STATUSES.failed, payload);
-  await OrderModel.updateOne(
-    { _id: order._id, paymentStatus: { $ne: PAYMENT_STATUSES.paid } },
-    { $set: { status: ORDER_STATUSES.failed, paymentStatus: PAYMENT_STATUSES.unpaid } },
-  );
+  const validation = await tryValidateCallback(order, payload);
+  if (validation === 'valid') {
+    // Gateway says payment is valid; do not mark failed. Reuse success handling.
+    return handlePaymentSuccess({ ...payload, tran_id: tranId, val_id: readString(payload.val_id) });
+  }
 
-  return { redirectUrl: buildClientRedirect('/payment/fail', { tranId: order.tranId }) };
+  if (validation === 'invalid') {
+    await ensureFailedOrCancelledRecord(order, PAYMENT_RECORD_STATUSES.failed, payload);
+    await OrderModel.updateOne(
+      { _id: order._id, paymentStatus: { $ne: PAYMENT_STATUSES.paid } },
+      { $set: { status: ORDER_STATUSES.failed, paymentStatus: PAYMENT_STATUSES.unpaid } },
+    );
+    return { redirectUrl: buildClientRedirect('/payment/fail', { tranId: order.tranId }) };
+  }
+
+  // Inconclusive (no val_id or validation unavailable): do not trust callback alone.
+  return {
+    redirectUrl: buildClientRedirect('/payment/fail', {
+      tranId: order.tranId,
+      reason: 'unverified_callback',
+    }),
+  };
 }
 
 export async function handlePaymentCancel(payload: SslCallbackPayload): Promise<CallbackResult> {
@@ -341,13 +386,27 @@ export async function handlePaymentCancel(payload: SslCallbackPayload): Promise<
     return successRedirectForOrder(order);
   }
 
-  await ensureFailedOrCancelledRecord(order, PAYMENT_RECORD_STATUSES.cancelled, payload);
-  await OrderModel.updateOne(
-    { _id: order._id, paymentStatus: { $ne: PAYMENT_STATUSES.paid } },
-    { $set: { status: ORDER_STATUSES.failed, paymentStatus: PAYMENT_STATUSES.unpaid } },
-  );
+  const validation = await tryValidateCallback(order, payload);
+  if (validation === 'valid') {
+    return handlePaymentSuccess({ ...payload, tran_id: tranId, val_id: readString(payload.val_id) });
+  }
 
-  return { redirectUrl: buildClientRedirect('/payment/cancel', { tranId: order.tranId }) };
+  if (validation === 'invalid') {
+    await ensureFailedOrCancelledRecord(order, PAYMENT_RECORD_STATUSES.cancelled, payload);
+    await OrderModel.updateOne(
+      { _id: order._id, paymentStatus: { $ne: PAYMENT_STATUSES.paid } },
+      { $set: { status: ORDER_STATUSES.failed, paymentStatus: PAYMENT_STATUSES.unpaid } },
+    );
+    return { redirectUrl: buildClientRedirect('/payment/cancel', { tranId: order.tranId }) };
+  }
+
+  // Inconclusive (no val_id or validation unavailable): do not trust callback alone.
+  return {
+    redirectUrl: buildClientRedirect('/payment/cancel', {
+      tranId: order.tranId,
+      reason: 'unverified_callback',
+    }),
+  };
 }
 
 export async function listMyPayments(buyerEmail: string): Promise<PaymentRecordResponse[]> {

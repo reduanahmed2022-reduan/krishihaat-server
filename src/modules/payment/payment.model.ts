@@ -84,6 +84,16 @@ const paymentSchema = new Schema(
   },
 );
 
+// Enforce one VALID payment record per transaction.
+paymentSchema.index(
+  { tranId: 1 },
+  {
+    name: 'uniq_valid_tranId',
+    unique: true,
+    partialFilterExpression: { status: PAYMENT_RECORD_STATUSES.valid },
+  },
+);
+
 export type Payment = InferSchemaType<typeof paymentSchema> & {
   orderId: Types.ObjectId;
   batchId: Types.ObjectId;
