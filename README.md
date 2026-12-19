@@ -7,7 +7,7 @@ Backend API for KrishiHaat — a crop pre-order platform connecting farmer group
 - Node.js + Express + TypeScript API
 - MongoDB + Mongoose data models
 - Better Auth (email/password + Google sign-in) with MongoDB adapter
-- SSLCommerz payment gateway integration (sandbox-ready wiring; real sandbox test blocked by missing credentials)
+- Stripe Checkout payment integration (test mode) by moderator instruction; sandbox/CLI test-mode flow (7-day expiry)
 - Gemini AI assistant endpoint (server-side only)
 - Role-based access: `user`, `operator`, `admin`
 
@@ -18,7 +18,7 @@ Backend API for KrishiHaat — a crop pre-order platform connecting farmer group
 - Auth: Better Auth (`better-auth`) with JWT plugin
 - Validation: Zod
 - Security: Helmet, CORS, cookie-based session handling
-- Payments: SSLCommerz (server-side initiation/validation/callback handling)
+- Payments: Stripe Checkout (server-side session creation + server-side verification/callback handling, test mode)
 - AI: Google Gemini via `@google/genai` (server-side only)
 
 ## Setup / Run
@@ -53,9 +53,9 @@ Configure these in `krishihaat-server/.env` (values must not be committed):
 - `CLIENT_URL`
 - `GOOGLE_CLIENT_ID`
 - `GOOGLE_CLIENT_SECRET`
-- `SSLCOMMERZ_STORE_ID`
-- `SSLCOMMERZ_STORE_PASSWORD`
-- `SSLCOMMERZ_IS_LIVE`
+- `STRIPE_SECRET_KEY`
+- `STRIPE_WEBHOOK_SECRET` (optional for local webhook testing; leave empty if not used)
+- `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (client `.env.local`)
 - `GEMINI_API_KEY`
 - `GEMINI_MODEL`
 - `SEED_ADMIN_EMAIL`
@@ -107,7 +107,7 @@ Seed safety:
 - `PATCH /api/batches/:id` (verified operator, own open batch)
 - `PATCH /api/batches/:id/status` (verified operator, own batch; valid transitions)
 - `DELETE /api/batches/:id` (verified operator, own batch; eligibility rules apply)
-- `POST /api/orders` (buyer; creates pending order and returns SSLCommerz gateway URL)
+- `POST /api/orders` (buyer; creates pending order and returns Stripe Checkout URL)
 - `GET /api/orders/my`, `GET /api/orders/my/stats`, `GET /api/orders/my/:tranId` (buyer)
 - `POST /api/payment/success` / `POST /api/payment/fail` / `POST /api/payment/cancel` (SSLCommerz callbacks; also mounted under `/api/payments/*`)
 - `GET /api/payment/my` (buyer payment history)
@@ -227,14 +227,14 @@ Public page Unsplash images (design Pass 2; Unsplash License, https://unsplash.c
 - Backend can be deployed to a Node-compatible host (e.g., Render/Railway/Fly/VM) with MongoDB Atlas or managed MongoDB.
 - Set all env vars by name (above) in the host's secret manager; do not commit `.env`.
 - Set `BETTER_AUTH_URL` to the deployed server URL and `CLIENT_URL` to the deployed client URL.
-- Set `SSLCOMMERZ_IS_LIVE` appropriately and configure valid SSLCommerz credentials before claiming payment flow works.
+- Configure Stripe test keys locally (`STRIPE_SECRET_KEY`, and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` in client). Never commit real keys.
 - Run `npm run build` then `npm start` (or equivalent process manager).
 - Run `npm run seed` once against the target DB after env vars are configured.
 - Do not expose Gemini key to client; keep `GEMINI_API_KEY` server-only.
 
 ## Known Limitations / Pending Manual Steps
 
-- Real SSLCommerz sandbox end-to-end test is **blocked** until valid Store ID/Password are provided.
+- Real Stripe sandbox end-to-end test requires local Stripe sandbox test keys (7-day expiry). Do not claim payment success without a real test.
 - Live deployment was not performed.
 
 ## Repositories

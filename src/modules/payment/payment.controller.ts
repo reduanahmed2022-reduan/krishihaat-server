@@ -5,10 +5,15 @@ import { handlePaymentCancel, handlePaymentFail, handlePaymentSuccess, listMyPay
 
 function readPayload(req: Parameters<RequestHandler>[0]): Record<string, unknown> {
   const body: unknown = req.body;
-  if (body && typeof body === 'object' && !Array.isArray(body)) {
-    return body as Record<string, unknown>;
+  const query: unknown = req.query;
+  const payload: Record<string, unknown> = {};
+  if (query && typeof query === 'object' && !Array.isArray(query)) {
+    Object.assign(payload, query as Record<string, unknown>);
   }
-  return {};
+  if (body && typeof body === 'object' && !Array.isArray(body)) {
+    Object.assign(payload, body as Record<string, unknown>);
+  }
+  return payload;
 }
 
 export const paymentSuccess: RequestHandler = (req, res, next) => {
@@ -41,4 +46,3 @@ export const getMyPayments: RequestHandler = (req, res, next) => {
     res.status(200).json({ success: true, data: payments });
   })().catch(next);
 };
-

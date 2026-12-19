@@ -288,7 +288,6 @@ async function main(): Promise<void> {
       status: os.status,
       paymentStatus: os.paymentStatus,
       tranId: os.tranId,
-      paymentGateway: 'sslcommerz',
       updatedAt: new Date(),
     };
     await OrderModel.updateOne(

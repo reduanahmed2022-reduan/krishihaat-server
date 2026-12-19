@@ -9,9 +9,8 @@ const envSchema = z.object({
   CLIENT_URL: z.string().url().default('http://localhost:3000'),
   GOOGLE_CLIENT_ID: z.string().trim().default(''),
   GOOGLE_CLIENT_SECRET: z.string().trim().default(''),
-  SSLCOMMERZ_STORE_ID: z.string().trim().default(''),
-  SSLCOMMERZ_STORE_PASSWORD: z.string().trim().default(''),
-  SSLCOMMERZ_IS_LIVE: z.enum(['true', 'false']).default('false'),
+  STRIPE_SECRET_KEY: z.string().trim().default(''),
+  STRIPE_WEBHOOK_SECRET: z.string().trim().default(''),
   GEMINI_API_KEY: z.string().trim().default(''),
   GEMINI_MODEL: z.string().trim().default(''),
   SEED_ADMIN_EMAIL: z.string().trim().default(''),
@@ -40,7 +39,3 @@ function loadEnv(): Env {
 }
 
 export const env = loadEnv();
-
-export function isSslCommerzLive(): boolean {
-  return env.SSLCOMMERZ_IS_LIVE === 'true';
-}
