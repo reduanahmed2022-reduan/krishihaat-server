@@ -17,7 +17,7 @@ type BatchStatusFilter = 'open' | 'dispatched' | 'delivered' | 'cancelled';
 type PaymentStatusFilter = 'VALID' | 'FAILED' | 'CANCELLED';
 
 export interface AdminUserRow {
-  id: string; name: string; email: string; image: string; role: RoleFilter; district: string; farmName: string; isVerified: boolean; createdAt: string | null;
+  id: string; name: string; email: string; image: string; role: RoleFilter; district: string; farmName: string; isVerified: boolean; isBlocked: boolean; createdAt: string | null;
 }
 export interface AdminBatchRow {
   id: string; image: string; title: string; cropName: string; category: string; district: string; harvestDate: string; soldKg: number; totalKg: number; availableKg: number; pricePerKg: number; status: string; operatorName: string; operatorEmail: string; farmName: string;
@@ -31,10 +31,25 @@ export interface AdminStats {
   totalOperators: number;
   operatorsWaitingVerification: number;
   totalBatches: number;
+  totalOrders: number;
   totalRevenueBdt: number;
   grossRevenueBdt: number;
   netRevenueBdt: number;
   revenueByCategory: Array<{ category: string; revenue: number }>;
+}
+
+export interface AdminOrderRow {
+  id: string;
+  tranId: string;
+  buyerName: string;
+  buyerEmail: string;
+  batchTitle: string;
+  cropName: string;
+  quantityKg: number;
+  totalAmount: number;
+  status: string;
+  paymentStatus: string;
+  createdAt: string | null;
 }
 
 function getDb() {
@@ -51,7 +66,7 @@ export async function listAdminUsers(role?: RoleFilter): Promise<AdminUserRow[]>
   const filter: Record<string, unknown> = {};
   if (role) filter.role = role;
   const rows = await getDb().collection('user').find(filter, {
-    projection: { _id: 1, id: 1, name: 1, email: 1, image: 1, role: 1, district: 1, farmName: 1, isVerified: 1, createdAt: 1 },
+    projection: { _id: 1, id: 1, name: 1, email: 1, image: 1, role: 1, district: 1, farmName: 1, isVerified: 1, isBlocked: 1, createdAt: 1 },
   }).sort({ createdAt: -1, _id: -1 }).toArray();
   return rows.map((row) => ({
     id: String(row._id),
@@ -62,6 +77,7 @@ export async function listAdminUsers(role?: RoleFilter): Promise<AdminUserRow[]>
     district: typeof row.district === 'string' ? row.district : '',
     farmName: typeof row.farmName === 'string' ? row.farmName : '',
     isVerified: row.isVerified === true,
+    isBlocked: row.isBlocked === true,
     createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : null,
   }));
 }
@@ -97,30 +113,80 @@ export async function listPaymentReviews(): Promise<AdminPaymentReviewRow[]> {
   });
 }
 
+function mapAdminUserRow(row: Record<string, unknown>): AdminUserRow {
+  return {
+    id: String(row._id),
+    name: typeof row.name === 'string' ? row.name : '',
+    email: typeof row.email === 'string' ? row.email : '',
+    image: typeof row.image === 'string' ? row.image : '',
+    role: toRole(row.role),
+    district: typeof row.district === 'string' ? row.district : '',
+    farmName: typeof row.farmName === 'string' ? row.farmName : '',
+    isVerified: row.isVerified === true,
+    isBlocked: row.isBlocked === true,
+    createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : null,
+  };
+}
+
 export async function setOperatorVerification(rawId: string, isVerified: boolean, adminId: string): Promise<AdminUserRow> {
   const userId = parseObjectId(rawId, 'user ID');
   if (userId.toHexString() === adminId) {
     throw ApiError.badRequest('You cannot change your own verification state.');
   }
-  const user = await getDb().collection('user').findOne({ _id: userId }, { projection: { _id: 1, name: 1, email: 1, image: 1, role: 1, district: 1, farmName: 1, isVerified: 1, createdAt: 1 } });
+  const user = await getDb().collection('user').findOne({ _id: userId }, { projection: { _id: 1, name: 1, email: 1, image: 1, role: 1, district: 1, farmName: 1, isVerified: 1, isBlocked: 1, createdAt: 1 } });
   if (!user) throw ApiError.notFound('User not found.');
   if (user.role !== ROLES.operator) {
     throw ApiError.badRequest('Only operator accounts can be verified or unverified.');
   }
   await getDb().collection('user').updateOne({ _id: userId }, { $set: { isVerified } });
-  const updated = await getDb().collection('user').findOne({ _id: userId }, { projection: { _id: 1, name: 1, email: 1, image: 1, role: 1, district: 1, farmName: 1, isVerified: 1, createdAt: 1 } });
+  const updated = await getDb().collection('user').findOne({ _id: userId }, { projection: { _id: 1, name: 1, email: 1, image: 1, role: 1, district: 1, farmName: 1, isVerified: 1, isBlocked: 1, createdAt: 1 } });
   if (!updated) throw ApiError.notFound('User not found.');
-  return {
-    id: String(updated._id),
-    name: typeof updated.name === 'string' ? updated.name : '',
-    email: typeof updated.email === 'string' ? updated.email : '',
-    image: typeof updated.image === 'string' ? updated.image : '',
-    role: toRole(updated.role),
-    district: typeof updated.district === 'string' ? updated.district : '',
-    farmName: typeof updated.farmName === 'string' ? updated.farmName : '',
-    isVerified: updated.isVerified === true,
-    createdAt: updated.createdAt instanceof Date ? updated.createdAt.toISOString() : null,
-  };
+  return mapAdminUserRow(updated);
+}
+
+export async function updateAdminUser(
+  rawId: string,
+  patch: { role?: RoleFilter; isBlocked?: boolean },
+  adminId: string,
+): Promise<AdminUserRow> {
+  const userId = parseObjectId(rawId, 'user ID');
+  if (userId.toHexString() === adminId) {
+    if (patch.role && patch.role !== ROLES.admin) {
+      throw ApiError.badRequest('You cannot change your own admin role.');
+    }
+    if (patch.isBlocked === true) {
+      throw ApiError.badRequest('You cannot block your own account.');
+    }
+  }
+
+  const user = await getDb().collection('user').findOne({ _id: userId }, { projection: { _id: 1, role: 1 } });
+  if (!user) throw ApiError.notFound('User not found.');
+
+  const update: Record<string, unknown> = {};
+  if (patch.role) {
+    if (![ROLES.user, ROLES.operator, ROLES.admin].includes(patch.role)) {
+      throw ApiError.badRequest('Invalid role.');
+    }
+    update.role = patch.role;
+    if (patch.role !== ROLES.operator) {
+      // Keep verification meaningful only for operators.
+      update.isVerified = false;
+    }
+  }
+  if (typeof patch.isBlocked === 'boolean') {
+    update.isBlocked = patch.isBlocked;
+  }
+  if (Object.keys(update).length === 0) {
+    throw ApiError.badRequest('No valid user updates provided.');
+  }
+
+  await getDb().collection('user').updateOne({ _id: userId }, { $set: update });
+  const updated = await getDb().collection('user').findOne(
+    { _id: userId },
+    { projection: { _id: 1, name: 1, email: 1, image: 1, role: 1, district: 1, farmName: 1, isVerified: 1, isBlocked: 1, createdAt: 1 } },
+  );
+  if (!updated) throw ApiError.notFound('User not found.');
+  return mapAdminUserRow(updated);
 }
 
 export async function listAdminBatches(status?: BatchStatusFilter): Promise<AdminBatchRow[]> {
@@ -191,11 +257,12 @@ export async function listAdminPayments(status?: PaymentStatusFilter): Promise<A
 
 export async function getAdminStats(): Promise<AdminStats> {
   const db = getDb();
-  const [totalUsers, totalOperators, operatorsWaitingVerification, totalBatches, revenue, revenueByCategory] = await Promise.all([
+  const [totalUsers, totalOperators, operatorsWaitingVerification, totalBatches, totalOrders, revenue, revenueByCategory] = await Promise.all([
     db.collection('user').countDocuments({ role: ROLES.user }),
     db.collection('user').countDocuments({ role: ROLES.operator }),
     db.collection('user').countDocuments({ role: ROLES.operator, isVerified: { $ne: true } }),
     BatchModel.countDocuments({}),
+    OrderModel.countDocuments({}),
     getRevenueSummary(),
     PaymentModel.aggregate<{ category: string; revenue: number }>([
       { $match: { status: PAYMENT_RECORD_STATUSES.valid } },
@@ -212,10 +279,30 @@ export async function getAdminStats(): Promise<AdminStats> {
     totalOperators,
     operatorsWaitingVerification,
     totalBatches,
+    totalOrders,
     // Kept for backward compatibility: the historical gross figure.
     totalRevenueBdt: revenue.grossRevenueBdt,
     grossRevenueBdt: revenue.grossRevenueBdt,
     netRevenueBdt: revenue.netRevenueBdt,
     revenueByCategory,
   };
+}
+
+export async function listAdminOrders(): Promise<AdminOrderRow[]> {
+  const rows = await OrderModel.find({})
+    .sort({ createdAt: -1, _id: -1 })
+    .lean<Array<Record<string, unknown>>>();
+  return rows.map((row) => ({
+    id: String(row._id),
+    tranId: typeof row.tranId === 'string' ? row.tranId : '',
+    buyerName: typeof row.buyerName === 'string' ? row.buyerName : '',
+    buyerEmail: typeof row.buyerEmail === 'string' ? row.buyerEmail : '',
+    batchTitle: typeof row.batchTitle === 'string' ? row.batchTitle : '',
+    cropName: typeof row.cropName === 'string' ? row.cropName : '',
+    quantityKg: typeof row.quantityKg === 'number' ? row.quantityKg : 0,
+    totalAmount: typeof row.totalAmount === 'number' ? row.totalAmount : 0,
+    status: typeof row.status === 'string' ? row.status : '',
+    paymentStatus: typeof row.paymentStatus === 'string' ? row.paymentStatus : '',
+    createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : null,
+  }));
 }

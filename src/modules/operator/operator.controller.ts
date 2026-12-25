@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
 
 import { ApiError } from '../../utils/ApiError';
-import { getOperatorStats } from './operator.service';
+import { getOperatorPayments, getOperatorStats } from './operator.service';
 import { OrderModel } from '../order/order.model';
 
 export interface OrderSummary {
@@ -132,5 +132,15 @@ export const getOperatorOrderDetails: RequestHandler = (req, res, next) => {
       success: true,
       data: { ...order, id: String(order._id) },
     });
+  })().catch(next);
+};
+
+export const getPayments: RequestHandler = (req, res, next) => {
+  void (async () => {
+    if (!req.authUser) {
+      throw ApiError.unauthorized('Authentication is required.');
+    }
+    const data = await getOperatorPayments(req.authUser);
+    res.status(200).json({ success: true, data });
   })().catch(next);
 };

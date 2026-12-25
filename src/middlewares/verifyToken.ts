@@ -91,6 +91,7 @@ async function verifyRequest(auth: Auth, req: Request): Promise<void> {
         role: 1,
         farmName: 1,
         isVerified: 1,
+        isBlocked: 1,
       },
     },
   );
@@ -98,6 +99,9 @@ async function verifyRequest(auth: Auth, req: Request): Promise<void> {
   const userId = user ? resolveUserId(user) : '';
   if (!user || !userId || typeof user.email !== 'string' || typeof user.name !== 'string') {
     throw ApiError.unauthorized('Invalid or expired authentication token.');
+  }
+  if ((user as Record<string, unknown>).isBlocked === true) {
+    throw ApiError.forbidden('Your account has been blocked. Please contact support.');
   }
 
   req.authUser = {
