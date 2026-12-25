@@ -4,7 +4,13 @@ import { PAYMENT_RECORD_STATUSES, ROLES } from '../../config/constants';
 import { ApiError } from '../../utils/ApiError';
 import { parseObjectId } from '../../utils/objectId';
 import { BatchModel } from '../batch/batch.model';
+import { OrderModel } from '../order/order.model';
 import { PaymentModel } from '../payment/payment.model';
+import {
+  ACTIVE_SALE_PAYMENT_STATUSES,
+  SOLD_ORDER_STATUSES,
+  getRevenueSummary,
+} from '../payment/payment.metrics';
 
 type RoleFilter = 'user' | 'operator' | 'admin';
 type BatchStatusFilter = 'open' | 'dispatched' | 'delivered' | 'cancelled';
@@ -19,13 +25,15 @@ export interface AdminBatchRow {
 export interface AdminPaymentRow {
   id: string; tranId: string; buyerEmail: string; operatorEmail: string; cropName: string; batchTitle: string; amount: number; cardType: string; status: string; createdAt: string | null;
 }
-export interface AdminPaymentsResult { data: AdminPaymentRow[]; totalValidRevenue: number; }
+export interface AdminPaymentsResult { data: AdminPaymentRow[]; totalValidRevenue: number; netRevenueBdt: number; }
 export interface AdminStats {
   totalUsers: number;
   totalOperators: number;
   operatorsWaitingVerification: number;
   totalBatches: number;
   totalRevenueBdt: number;
+  grossRevenueBdt: number;
+  netRevenueBdt: number;
   revenueByCategory: Array<{ category: string; revenue: number }>;
 }
 
@@ -58,6 +66,37 @@ export async function listAdminUsers(role?: RoleFilter): Promise<AdminUserRow[]>
   }));
 }
 
+export interface AdminPaymentReviewRow {
+  orderId: string;
+  tranId: string;
+  buyerEmail: string;
+  amount: number;
+  currency: string;
+  riskLevel: string;
+  riskTitle: string;
+  recordedAt: string | null;
+}
+
+export async function listPaymentReviews(): Promise<AdminPaymentReviewRow[]> {
+  const rows = await OrderModel.find({ 'paymentReview.status': 'pending' })
+    .sort({ 'paymentReview.recordedAt': 1, _id: 1 })
+    .lean<Array<Record<string, unknown>>>();
+
+  return rows.map((row) => {
+    const review = (row.paymentReview ?? {}) as Record<string, unknown>;
+    return {
+      orderId: String(row._id),
+      tranId: typeof review.tranId === 'string' ? review.tranId : '',
+      buyerEmail: typeof row.buyerEmail === 'string' ? row.buyerEmail : '',
+      amount: typeof review.amount === 'number' ? review.amount : 0,
+      currency: typeof review.currency === 'string' ? review.currency : 'BDT',
+      riskLevel: typeof review.riskLevel === 'string' ? review.riskLevel : '',
+      riskTitle: typeof review.riskTitle === 'string' ? review.riskTitle : '',
+      recordedAt: review.recordedAt instanceof Date ? review.recordedAt.toISOString() : null,
+    };
+  });
+}
+
 export async function setOperatorVerification(rawId: string, isVerified: boolean, adminId: string): Promise<AdminUserRow> {
   const userId = parseObjectId(rawId, 'user ID');
   if (userId.toHexString() === adminId) {
@@ -87,7 +126,20 @@ export async function setOperatorVerification(rawId: string, isVerified: boolean
 export async function listAdminBatches(status?: BatchStatusFilter): Promise<AdminBatchRow[]> {
   const filter: Record<string, unknown> = {};
   if (status) filter.status = status;
-  const rows = await BatchModel.find(filter).sort({ createdAt: -1, _id: -1 }).lean<Array<Record<string, unknown>>>();
+  const [rows, soldRows] = await Promise.all([
+    BatchModel.find(filter).sort({ createdAt: -1, _id: -1 }).lean<Array<Record<string, unknown>>>(),
+    OrderModel.aggregate<{ _id: unknown; kg: number }>([
+      {
+        $match: {
+          status: { $in: [...SOLD_ORDER_STATUSES] },
+          paymentStatus: { $in: [...ACTIVE_SALE_PAYMENT_STATUSES] },
+        },
+      },
+      { $group: { _id: '$batchId', kg: { $sum: '$quantityKg' } } },
+    ]),
+  ]);
+  const soldByBatch = new Map(soldRows.map((row) => [String(row._id), row.kg]));
+
   return rows.map((row) => {
     const totalKg = typeof row.totalKg === 'number' ? row.totalKg : 0;
     const availableKg = typeof row.availableKg === 'number' ? row.availableKg : 0;
@@ -99,7 +151,7 @@ export async function listAdminBatches(status?: BatchStatusFilter): Promise<Admi
       category: typeof row.category === 'string' ? row.category : '',
       district: typeof row.district === 'string' ? row.district : '',
       harvestDate: row.harvestDate instanceof Date ? row.harvestDate.toISOString() : '',
-      soldKg: Math.max(0, totalKg - availableKg),
+      soldKg: soldByBatch.get(String(row._id)) ?? 0,
       totalKg,
       availableKg,
       pricePerKg: typeof row.pricePerKg === 'number' ? row.pricePerKg : 0,
@@ -128,29 +180,28 @@ export async function listAdminPayments(status?: PaymentStatusFilter): Promise<A
     createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : null,
   }));
 
-  const totalAgg = await PaymentModel.aggregate<{ totalValidRevenue: number }>([
-    { $match: { status: PAYMENT_RECORD_STATUSES.valid } },
-    { $group: { _id: null, totalValidRevenue: { $sum: '$amount' } } },
-  ]);
-  return { data, totalValidRevenue: totalAgg[0]?.totalValidRevenue ?? 0 };
+  const revenue = await getRevenueSummary();
+  return {
+    data,
+    // Kept for backward compatibility: the historical gross figure.
+    totalValidRevenue: revenue.grossRevenueBdt,
+    netRevenueBdt: revenue.netRevenueBdt,
+  };
 }
 
 export async function getAdminStats(): Promise<AdminStats> {
   const db = getDb();
-  const [totalUsers, totalOperators, operatorsWaitingVerification, totalBatches, revenueAgg, revenueByCategory] = await Promise.all([
+  const [totalUsers, totalOperators, operatorsWaitingVerification, totalBatches, revenue, revenueByCategory] = await Promise.all([
     db.collection('user').countDocuments({ role: ROLES.user }),
     db.collection('user').countDocuments({ role: ROLES.operator }),
     db.collection('user').countDocuments({ role: ROLES.operator, isVerified: { $ne: true } }),
     BatchModel.countDocuments({}),
-    PaymentModel.aggregate<{ totalRevenueBdt: number }>([
-      { $match: { status: PAYMENT_RECORD_STATUSES.valid } },
-      { $group: { _id: null, totalRevenueBdt: { $sum: '$amount' } } },
-    ]),
+    getRevenueSummary(),
     PaymentModel.aggregate<{ category: string; revenue: number }>([
       { $match: { status: PAYMENT_RECORD_STATUSES.valid } },
       { $lookup: { from: 'batches', localField: 'batchId', foreignField: '_id', as: 'batch' } },
-      { $unwind: '$batch' },
-      { $group: { _id: '$batch.category', revenue: { $sum: '$amount' } } },
+      { $unwind: { path: '$batch', preserveNullAndEmptyArrays: true } },
+      { $group: { _id: { $ifNull: ['$batch.category', 'Unknown'] }, revenue: { $sum: '$amount' } } },
       { $sort: { revenue: -1, _id: 1 } },
       { $project: { _id: 0, category: '$_id', revenue: 1 } },
     ]),
@@ -161,7 +212,10 @@ export async function getAdminStats(): Promise<AdminStats> {
     totalOperators,
     operatorsWaitingVerification,
     totalBatches,
-    totalRevenueBdt: revenueAgg[0]?.totalRevenueBdt ?? 0,
+    // Kept for backward compatibility: the historical gross figure.
+    totalRevenueBdt: revenue.grossRevenueBdt,
+    grossRevenueBdt: revenue.grossRevenueBdt,
+    netRevenueBdt: revenue.netRevenueBdt,
     revenueByCategory,
   };
 }

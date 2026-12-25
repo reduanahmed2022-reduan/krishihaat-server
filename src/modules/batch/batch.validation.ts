@@ -1,6 +1,6 @@
-import { z } from 'zod';
+﻿import { z } from 'zod';
 
-import { BATCH_SORT_OPTIONS, CROP_CATEGORIES, DEFAULT_PAGE_SIZE } from '../../config/constants';
+import { BATCH_SORT_OPTIONS, CROP_CATEGORIES, DEFAULT_PAGE_SIZE, DISPLAY_GROUPS } from '../../config/constants';
 import { DISTRICTS } from '../../utils/districts';
 
 export const MAX_BATCH_PAGE_SIZE = 50;
@@ -21,6 +21,7 @@ export const batchListQuerySchema = z
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(MAX_BATCH_PAGE_SIZE).default(DEFAULT_PAGE_SIZE),
     available: z.enum(['true', 'false']).optional(),
+    group: z.enum([DISPLAY_GROUPS.homepage, DISPLAY_GROUPS.harvest]).optional(),
   })
   .strict();
 
@@ -55,6 +56,8 @@ const batchFields = z
     operatorName: z.string().optional(),
     operatorEmail: z.string().optional(),
     farmName: z.string().optional(),
+    // Display grouping for frontend sections (homepage vs harvest listing).
+    displayGroup: z.enum([DISPLAY_GROUPS.homepage, DISPLAY_GROUPS.harvest]).optional(),
   })
   .strict();
 
@@ -78,3 +81,4 @@ export const batchStatusSchema = z
 
 export type CreateBatchInput = z.infer<typeof createBatchSchema>;
 export type UpdateBatchInput = z.infer<typeof updateBatchSchema>;
+

@@ -1,4 +1,4 @@
-# dependencies
+﻿# dependencies
 /node_modules
 
 # build
@@ -8,6 +8,9 @@
 .env
 .env.local
 .env.*.local
+.env.sandbox
+.env.dev
+.env.development
 
 # logs
 npm-debug.log*
@@ -18,3 +21,4 @@ yarn-error.log*
 .DS_Store
 *.pem
 *.tsbuildinfo
+

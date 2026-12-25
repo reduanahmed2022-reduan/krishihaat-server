@@ -12,19 +12,27 @@ type RateLimitOptions = {
 };
 
 function getClientIp(req: Parameters<RequestHandler>[0]): string {
-  const forwarded = req.headers['x-forwarded-for'];
-  const first = Array.isArray(forwarded) ? forwarded[0] : forwarded;
-  if (typeof first === 'string' && first.trim()) {
-    return first.split(',')[0].trim();
-  }
+  // Trust only Express-resolved req.ip. Deployments behind a reverse proxy must set
+  // TRUST_PROXY=1 (single hop) so Express derives req.ip safely; do not trust raw
+  // X-Forwarded-For headers directly.
   return req.ip || req.socket.remoteAddress || 'unknown';
 }
 
 export function createRateLimit(options: RateLimitOptions): RequestHandler {
   const buckets = new Map<string, Bucket>();
+  let lastCleanup = 0;
 
   return (req, _res, next) => {
     const now = Date.now();
+
+    // Opportunistic cleanup of expired buckets to avoid unbounded growth.
+    if (now - lastCleanup > options.windowMs) {
+      lastCleanup = now;
+      for (const [bucketKey, bucket] of buckets) {
+        if (bucket.resetAt <= now) buckets.delete(bucketKey);
+      }
+    }
+
     const userKey = req.authUser?.id ? `user:${req.authUser.id}` : `ip:${getClientIp(req)}`;
     const key = `${options.keyPrefix}:${userKey}`;
     const existing = buckets.get(key);

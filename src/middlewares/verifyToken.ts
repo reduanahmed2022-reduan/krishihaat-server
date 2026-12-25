@@ -77,9 +77,8 @@ async function verifyRequest(auth: Auth, req: Request): Promise<void> {
   if (objectId) {
     orFilters.unshift({ _id: objectId });
   }
-  if (typeof payload.email === 'string' && payload.email.trim()) {
-    orFilters.push({ email: payload.email.toLowerCase() });
-  }
+  // The JWT subject is the only identity key. The email claim is informational:
+  // matching by email could authenticate a different account after email reuse.
 
   const user = await db.collection<UserRecord>('user').findOne(
     { $or: orFilters },

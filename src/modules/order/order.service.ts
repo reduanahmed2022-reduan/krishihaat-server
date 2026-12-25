@@ -5,6 +5,7 @@ import type { AuthUser } from '../../types/auth';
 import { ApiError } from '../../utils/ApiError';
 import { parseObjectId } from '../../utils/objectId';
 import { BatchModel, type BatchDocument } from '../batch/batch.model';
+import { ACTIVE_SALE_PAYMENT_STATUSES, SOLD_ORDER_STATUSES } from '../payment/payment.metrics';
 import { OrderModel, type OrderDocument } from './order.model';
 import { createOrderSchema, orderStatusQuerySchema, type CreateOrderInput } from './order.validation';
 
@@ -197,8 +198,9 @@ export async function listMyOrders(
 
 export async function getMyOrderStats(authUser: AuthUser): Promise<BuyerOrderStats> {
   const buyerEmail = authUser.email.toLowerCase();
-  const paidCountedStatuses = [ORDER_STATUSES.confirmed, ORDER_STATUSES.dispatched, ORDER_STATUSES.delivered];
+  const paidCountedStatuses = [...SOLD_ORDER_STATUSES];
   const activeStatuses = [ORDER_STATUSES.confirmed, ORDER_STATUSES.dispatched];
+  const capturedStatuses = [...ACTIVE_SALE_PAYMENT_STATUSES];
 
   const result = await OrderModel.aggregate<{
     totalOrders: number;
@@ -221,7 +223,7 @@ export async function getMyOrderStats(authUser: AuthUser): Promise<BuyerOrderSta
             $cond: [
               {
                 $and: [
-                  { $eq: ['$paymentStatus', PAYMENT_STATUSES.paid] },
+                  { $in: ['$paymentStatus', capturedStatuses] },
                   { $in: ['$status', paidCountedStatuses] },
                 ],
               },
@@ -235,7 +237,7 @@ export async function getMyOrderStats(authUser: AuthUser): Promise<BuyerOrderSta
             $cond: [
               {
                 $and: [
-                  { $eq: ['$paymentStatus', PAYMENT_STATUSES.paid] },
+                  { $in: ['$paymentStatus', capturedStatuses] },
                   { $in: ['$status', paidCountedStatuses] },
                 ],
               },

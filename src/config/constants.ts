@@ -1,4 +1,4 @@
-export const ROLES = {
+﻿export const ROLES = {
   user: 'user',
   operator: 'operator',
   admin: 'admin',
@@ -41,6 +41,7 @@ export const PAYMENT_STATUSES = {
   unpaid: 'unpaid',
   paid: 'paid',
   refundPending: 'refund_pending',
+  refunded: 'refunded',
 } as const;
 
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[keyof typeof PAYMENT_STATUSES];
@@ -63,5 +64,13 @@ export const BATCH_SORT_OPTIONS = {
 
 export type BatchSortOption = (typeof BATCH_SORT_OPTIONS)[keyof typeof BATCH_SORT_OPTIONS];
 
+export const DISPLAY_GROUPS = {
+  homepage: 'homepage',
+  harvest: 'harvest',
+} as const;
+
+export type DisplayGroup = (typeof DISPLAY_GROUPS)[keyof typeof DISPLAY_GROUPS];
+
 export const DEFAULT_PAGE_SIZE = 9;
 export const HOME_BATCH_LIMIT = 6;
+

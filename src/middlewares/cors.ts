@@ -1,10 +1,9 @@
 import type { RequestHandler } from 'express';
 
+import { parseTrustedOrigins } from '../config/authPolicy';
 import { env } from '../config/env';
 
-const allowedOrigins = env.CLIENT_URL.split(',')
-  .map((origin) => origin.trim())
-  .filter(Boolean);
+const allowedOrigins = parseTrustedOrigins(env.CLIENT_URL);
 
 export const corsMiddleware: RequestHandler = (req, res, next) => {
   const origin = req.headers.origin;

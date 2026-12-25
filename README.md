@@ -1,13 +1,13 @@
-# KrishiHaat Server
+﻿# KrishiHaat Server
 
-Backend API for KrishiHaat — a crop pre-order platform connecting farmer groups (operators) with buyers in Bangladesh.
+Backend API for KrishiHaat â€” a crop pre-order platform connecting farmer groups (operators) with buyers in Bangladesh.
 
 ## Overview
 
 - Node.js + Express + TypeScript API
 - MongoDB + Mongoose data models
 - Better Auth (email/password + Google sign-in) with MongoDB adapter
-- Stripe Checkout payment integration (test mode) by moderator instruction; sandbox/CLI test-mode flow (7-day expiry)
+- SSLCommerz Hosted Checkout (sandbox) as the active payment provider; Stripe code kept as legacy reference (not active)
 - Gemini AI assistant endpoint (server-side only)
 - Role-based access: `user`, `operator`, `admin`
 
@@ -18,7 +18,7 @@ Backend API for KrishiHaat — a crop pre-order platform connecting farmer group
 - Auth: Better Auth (`better-auth`) with JWT plugin
 - Validation: Zod
 - Security: Helmet, CORS, cookie-based session handling
-- Payments: Stripe Checkout (server-side session creation + server-side verification/callback handling, test mode)
+- Payments: SSLCommerz Hosted Checkout (server-side session init + Order Validation API verification + IPN/callback handling, sandbox by default)
 - AI: Google Gemini via `@google/genai` (server-side only)
 
 ## Setup / Run
@@ -53,9 +53,11 @@ Configure these in `krishihaat-server/.env` (values must not be committed):
 - `CLIENT_URL`
 - `GOOGLE_CLIENT_ID`
 - `GOOGLE_CLIENT_SECRET`
-- `STRIPE_SECRET_KEY`
-- `STRIPE_WEBHOOK_SECRET` (optional for local webhook testing; leave empty if not used)
-- `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (client `.env.local`)
+- `SSLCOMMERZ_STORE_ID`
+- `SSLCOMMERZ_STORE_PASSWORD`
+- `SSLCOMMERZ_IS_SANDBOX=true` (keep true for development/sandbox; live only in explicit production config)
+- `PAYMENT_CALLBACK_BASE_URL` (optional public base URL for callbacks/IPN; defaults to BETTER_AUTH_URL)
+- `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (legacy only; not required for active SSLCommerz checkout)
 - `GEMINI_API_KEY`
 - `GEMINI_MODEL`
 - `SEED_ADMIN_EMAIL`
@@ -107,9 +109,10 @@ Seed safety:
 - `PATCH /api/batches/:id` (verified operator, own open batch)
 - `PATCH /api/batches/:id/status` (verified operator, own batch; valid transitions)
 - `DELETE /api/batches/:id` (verified operator, own batch; eligibility rules apply)
-- `POST /api/orders` (buyer; creates pending order and returns Stripe Checkout URL)
+- `POST /api/orders` (buyer; creates pending order and returns SSLCommerz GatewayPageURL)
 - `GET /api/orders/my`, `GET /api/orders/my/stats`, `GET /api/orders/my/:tranId` (buyer)
-- `POST /api/payment/success` / `POST /api/payment/fail` / `POST /api/payment/cancel` (SSLCommerz callbacks; also mounted under `/api/payments/*`)
+- POST /api/payment/success / POST /api/payment/fail / POST /api/payment/cancel (SSLCommerz browser callbacks; also mounted under /api/payments/*)
+- POST /api/payment/ipn (SSLCommerz IPN; server-to-server, validated via Order Validation API)
 - `GET /api/payment/my` (buyer payment history)
 - `GET /api/operator/stats` (operator)
 - `GET /api/admin/stats` (admin)
@@ -124,7 +127,7 @@ Seed safety:
 - Payment amounts are calculated server-side (never trusted from client).
 - Success callback validates payment with SSLCommerz (val_id/tran_id/amount/currency) before confirming order/payment state; fail/cancel callbacks update pending orders safely.
 - Idempotency/race-safe guards are applied for duplicate callbacks/validation.
-- `SSLCOMMERZ_IS_LIVE=false` keeps the integration in sandbox mode.
+- `SSLCOMMERZ_IS_SANDBOX=true` keeps the integration in sandbox mode (the development default); production requires `false` and rejects sandbox mode at startup.
 - **Honest status:** real SSLCommerz sandbox end-to-end payment flow is **UNTESTED/BLOCKED in this workspace** because `SSLCOMMERZ_STORE_ID` and `SSLCOMMERZ_STORE_PASSWORD` are empty. The code wiring is present, but live sandbox confirmation requires valid credentials.
 
 ## Gemini Setup / Server-Side Key Rule
@@ -200,8 +203,8 @@ Wikimedia Commons fish images (exact-species, real photographs; per-file attribu
 | Rui Fish (River Fish / Rui) | Labeo rohita | https://commons.wikimedia.org/wiki/File:Labeo_rohita.JPG | https://upload.wikimedia.org/wikipedia/commons/d/d1/Labeo_rohita.JPG | Khalid Mahmood | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 |
 | Katla Fish | Gibelion catla (Catla catla) | https://commons.wikimedia.org/wiki/File:Catla_catla_India.jpg | https://upload.wikimedia.org/wikipedia/commons/3/38/Catla_catla_India.jpg | Siddharth Dasgupta | CC BY 3.0 | https://creativecommons.org/licenses/by/3.0 |
 | Hilsa Fish | Tenualosa ilisha | https://commons.wikimedia.org/wiki/File:Tenualosa_ilisha_(%E0%A6%87%E0%A6%B2%E0%A6%BF%E0%A6%B6),_taken_from_Chandpur_Fish_Market_(4).jpg | https://upload.wikimedia.org/wikipedia/commons/2/26/Tenualosa_ilisha_%28%E0%A6%87%E0%A6%B2%E0%A6%BF%E0%A6%B6%29%2C_taken_from_Chandpur_Fish_Market_%284%29.jpg | Nahid Sultan | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 |
-| Pangas Fish | Pangasianodon hypophthalmus | https://commons.wikimedia.org/wiki/File:Pangasianodon_hypophthalmus_in_Dong_Nai_river,_Vietnam.png | https://upload.wikimedia.org/wikipedia/commons/4/48/Pangasianodon_hypophthalmus_in_Dong_Nai_river%2C_Vietnam.png | Trương Minh Khải | CC0 1.0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en |
-| Tilapia Fish | Oreochromis niloticus | https://commons.wikimedia.org/wiki/File:Oreochromis-niloticus-Nairobi.JPG | https://upload.wikimedia.org/wikipedia/commons/b/b3/Oreochromis-niloticus-Nairobi.JPG | Bjørn Christian Tørrissen | CC BY-SA 3.0 | https://creativecommons.org/licenses/by-sa/3.0 |
+| Pangas Fish | Pangasianodon hypophthalmus | https://commons.wikimedia.org/wiki/File:Pangasianodon_hypophthalmus_in_Dong_Nai_river,_Vietnam.png | https://upload.wikimedia.org/wikipedia/commons/4/48/Pangasianodon_hypophthalmus_in_Dong_Nai_river%2C_Vietnam.png | TrÆ°Æ¡ng Minh Kháº£i | CC0 1.0 | http://creativecommons.org/publicdomain/zero/1.0/deed.en |
+| Tilapia Fish | Oreochromis niloticus | https://commons.wikimedia.org/wiki/File:Oreochromis-niloticus-Nairobi.JPG | https://upload.wikimedia.org/wikipedia/commons/b/b3/Oreochromis-niloticus-Nairobi.JPG | BjÃ¸rn Christian TÃ¸rrissen | CC BY-SA 3.0 | https://creativecommons.org/licenses/by-sa/3.0 |
 | Koi Fish | Anabas testudineus | https://commons.wikimedia.org/wiki/File:Anabas_testudineus.png | https://upload.wikimedia.org/wikipedia/commons/f/f0/Anabas_testudineus.png | Sahat Ratmuangkhwang (https://www.fishbase.se/photos/PicturesSummary.php?resultPage=1&ID=495&what=species&showAll=yes) | CC BY 3.0 | https://creativecommons.org/licenses/by/3.0 |
 | Shing Fish | Heteropneustes fossilis | https://commons.wikimedia.org/wiki/File:Heteropneustes_fossilis_(Stinging_catfish).jpg | https://upload.wikimedia.org/wikipedia/commons/5/5a/Heteropneustes_fossilis_%28Stinging_catfish%29.jpg | Salil Kumar Mukherjee | CC BY-SA 4.0 | https://creativecommons.org/licenses/by-sa/4.0 |
 | Pabda Fish | Ompok pabda | https://commons.wikimedia.org/wiki/File:Ompok_pabda_20020400.jpg | https://upload.wikimedia.org/wikipedia/commons/7/7d/Ompok_pabda_20020400.jpg | Biswarup Ganguly | CC BY 3.0 | https://creativecommons.org/licenses/by/3.0 |
@@ -244,4 +247,5 @@ Public page Unsplash images (design Pass 2; Unsplash License, https://unsplash.c
 - Final submission should confirm deployed env vars and run seed on the deployed database.
 
 UI auth page image (Unsplash License, https://unsplash.com/license): https://images.unsplash.com/photo-1464226184884-fa280b87c399?auto=format&fit=crop&w=1600&q=80 (fresh farm produce crates)
+
 

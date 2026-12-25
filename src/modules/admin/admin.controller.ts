@@ -3,7 +3,8 @@ import { z } from 'zod';
 
 import { BATCH_STATUSES, PAYMENT_RECORD_STATUSES, ROLES } from '../../config/constants';
 import { ApiError } from '../../utils/ApiError';
-import { getAdminStats, listAdminBatches, listAdminPayments, listAdminUsers, setOperatorVerification } from './admin.service';
+import { completeManualRefund } from '../payment/payment.service';
+import { getAdminStats, listAdminBatches, listAdminPayments, listAdminUsers, listPaymentReviews, setOperatorVerification } from './admin.service';
 
 const usersQuerySchema = z.object({
   role: z.enum([ROLES.user, ROLES.operator, ROLES.admin]).optional(),
@@ -19,6 +20,11 @@ const batchesQuerySchema = z.object({
 
 const paymentsQuerySchema = z.object({
   status: z.enum([PAYMENT_RECORD_STATUSES.valid, PAYMENT_RECORD_STATUSES.failed, PAYMENT_RECORD_STATUSES.cancelled]).optional(),
+}).strict();
+
+const refundCompletionSchema = z.object({
+  amount: z.number().finite().positive('Refund amount must be positive.'),
+  reference: z.string().trim().min(3, 'A refund reference is required.').max(120, 'Refund reference is too long.'),
 }).strict();
 
 export const getUsers: RequestHandler = (req, res, next) => {
@@ -54,7 +60,34 @@ export const getPayments: RequestHandler = (req, res, next) => {
     const parsed = paymentsQuerySchema.safeParse(req.query);
     if (!parsed.success) throw ApiError.badRequest(parsed.error.issues[0]?.message ?? 'Invalid query.');
     const result = await listAdminPayments(parsed.data.status);
-    res.status(200).json({ success: true, data: result.data, totalValidRevenue: result.totalValidRevenue });
+    res.status(200).json({
+      success: true,
+      data: result.data,
+      totalValidRevenue: result.totalValidRevenue,
+      netRevenueBdt: result.netRevenueBdt,
+    });
+  })().catch(next);
+};
+
+export const postRefundCompletion: RequestHandler = (req, res, next) => {
+  void (async () => {
+    if (!req.authUser) throw ApiError.unauthorized('Authentication is required.');
+    const parsed = refundCompletionSchema.safeParse(req.body);
+    if (!parsed.success) throw ApiError.badRequest(parsed.error.issues[0]?.message ?? 'Invalid refund payload.');
+    const result = await completeManualRefund({
+      orderId: req.params.id ?? '',
+      amount: parsed.data.amount,
+      reference: parsed.data.reference,
+      actorId: req.authUser.id,
+    });
+    res.status(200).json({ success: true, data: result });
+  })().catch(next);
+};
+
+export const getPaymentReviews: RequestHandler = (_req, res, next) => {
+  void (async () => {
+    const reviews = await listPaymentReviews();
+    res.status(200).json({ success: true, data: reviews });
   })().catch(next);
 };
 

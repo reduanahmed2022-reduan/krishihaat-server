@@ -1,4 +1,4 @@
-import {
+﻿import {
   Schema,
   model,
   models,
@@ -7,7 +7,7 @@ import {
   type Types,
 } from 'mongoose';
 
-import { BATCH_STATUSES, CROP_CATEGORIES } from '../../config/constants';
+import { BATCH_STATUSES, CROP_CATEGORIES, DISPLAY_GROUPS } from '../../config/constants';
 import { DISTRICTS } from '../../utils/districts';
 
 const batchSchema = new Schema(
@@ -113,6 +113,22 @@ const batchSchema = new Schema(
       required: [true, 'Farm name is required'],
       trim: true,
     },
+    // Optional display grouping for frontend sections (homepage vs harvest listing).
+    displayGroup: {
+      type: String,
+      enum: {
+        values: Object.values(DISPLAY_GROUPS),
+        message: 'Invalid display group',
+      },
+      default: undefined,
+      index: true,
+    },
+    // Order IDs whose inventory has been reserved/decremented on this batch.
+    // Used to make stock reservation idempotent across retries/crashes.
+    reservedOrderIds: {
+      type: [{ type: Schema.Types.ObjectId, ref: 'Order' }],
+      default: undefined,
+    },
   },
   {
     timestamps: { createdAt: true, updatedAt: false },
@@ -128,3 +144,4 @@ export type Batch = InferSchemaType<typeof batchSchema> & { cropId: Types.Object
 export type BatchDocument = HydratedDocument<Batch>;
 
 export const BatchModel = models.Batch ?? model('Batch', batchSchema);
+

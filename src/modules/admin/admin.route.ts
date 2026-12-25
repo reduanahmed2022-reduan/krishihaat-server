@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type { RequestHandler } from 'express';
 
 import { verifyAdmin } from '../../middlewares/verifyAdmin';
-import { getBatches, getPayments, getStats, getUsers, patchVerifyUser } from './admin.controller';
+import { getBatches, getPaymentReviews, getPayments, getStats, getUsers, patchVerifyUser, postRefundCompletion } from './admin.controller';
 
 export function createAdminRouter(verifyToken: RequestHandler): Router {
   const router = Router();
@@ -12,6 +12,8 @@ export function createAdminRouter(verifyToken: RequestHandler): Router {
   router.patch('/users/:id/verify', verifyToken, verifyAdmin, patchVerifyUser);
   router.get('/batches', verifyToken, verifyAdmin, getBatches);
   router.get('/payments', verifyToken, verifyAdmin, getPayments);
+  router.get('/payment-reviews', verifyToken, verifyAdmin, getPaymentReviews);
+  router.post('/orders/:id/refund', verifyToken, verifyAdmin, postRefundCompletion);
 
   return router;
 }

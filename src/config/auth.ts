@@ -4,11 +4,14 @@ import { createAuthMiddleware } from 'better-auth/api';
 import { jwt } from 'better-auth/plugins';
 import mongoose from 'mongoose';
 
-import { DISTRICTS } from '../utils/districts';
 import { env } from './env';
+import {
+  parseTrustedOrigins,
+  resolveAuthCookiePolicy,
+  resolveGoogleProvider,
+} from './authPolicy';
 
 const ALLOWED_SIGNUP_ROLES = new Set(['user', 'operator']);
-const ALLOWED_DISTRICTS = new Set<string>(DISTRICTS);
 
 function normalizeSignupRole(value: unknown): 'user' | 'operator' {
   return typeof value === 'string' && ALLOWED_SIGNUP_ROLES.has(value)
@@ -24,25 +27,41 @@ export function buildAuth() {
   const client = mongoose.connection.getClient();
   const db = client.db();
 
+  const cookiePolicy = resolveAuthCookiePolicy({
+    clientUrl: env.CLIENT_URL,
+    backendUrl: env.BETTER_AUTH_URL,
+    nodeEnv: env.NODE_ENV,
+  });
+  const googleProvider = resolveGoogleProvider(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET);
+
   return betterAuth({
     appName: 'KrishiHaat',
     baseURL: env.BETTER_AUTH_URL,
     basePath: '/api/auth',
     secret: env.BETTER_AUTH_SECRET,
-    trustedOrigins: env.CLIENT_URL.split(',')
-      .map((origin) => origin.trim())
-      .filter(Boolean),
-    database: mongodbAdapter(db, { client }),
+    trustedOrigins: parseTrustedOrigins(env.CLIENT_URL),
+    advanced: {
+      // Cross-site HTTPS deployments (different registrable domains) need
+      // SameSite=None + Secure; same-site deployments keep Lax. No cookie domain
+      // is configured because the browser calls the API origin directly.
+      useSecureCookies: cookiePolicy.secure,
+      defaultCookieAttributes: {
+        sameSite: cookiePolicy.sameSite,
+        secure: cookiePolicy.secure,
+        httpOnly: cookiePolicy.httpOnly,
+      },
+    },
+    // MongoDB transactions require a replica set. When the client is passed,
+    // better-auth 1.7.30 enables transactions by default, which makes user
+    // creation and session writes throw on a standalone MongoDB instance and
+    // surface as FAILED_TO_CREATE_USER / FAILED_TO_GET_SESSION. Keep the client
+    // but explicitly disable transactions so standalone deployments work.
+    database: mongodbAdapter(db, { client, transaction: false }),
     emailAndPassword: {
       enabled: true,
       autoSignIn: true,
     },
-    socialProviders: {
-      google: {
-        clientId: env.GOOGLE_CLIENT_ID,
-        clientSecret: env.GOOGLE_CLIENT_SECRET,
-      },
-    },
+    socialProviders: googleProvider ? { google: googleProvider } : {},
     user: {
       additionalFields: {
         role: {
@@ -95,12 +114,8 @@ export function buildAuth() {
 
             const isEmailSignup = context?.path === '/sign-up/email';
             if (isEmailSignup) {
-              if (!phone) {
-                throw new Error('Phone number is required.');
-              }
-              if (!district || !ALLOWED_DISTRICTS.has(district)) {
-                throw new Error('A valid district is required.');
-              }
+              // Phone, district, and address are optional per additionalFields config
+              // Only validate farmName for operator role
               if (role === 'operator' && !farmName) {
                 throw new Error('Farm name is required for operator registration.');
               }

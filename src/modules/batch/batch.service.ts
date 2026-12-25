@@ -1,8 +1,9 @@
-import mongoose, { type Types } from 'mongoose';
+﻿import mongoose, { type Types } from 'mongoose';
 
 import {
   BATCH_SORT_OPTIONS,
   BATCH_STATUSES,
+  DISPLAY_GROUPS,
   ORDER_STATUSES,
   PAYMENT_STATUSES,
   ROLES,
@@ -14,7 +15,12 @@ import { escapeRegex } from '../../utils/regex';
 import { BatchModel, type BatchDocument } from './batch.model';
 import { CropModel, type CropDocument } from '../crop/crop.model';
 import { OrderModel } from '../order/order.model';
-import { PaymentModel } from '../payment/payment.model';
+import {
+  ACTIVE_SALE_PAYMENT_STATUSES,
+  SOLD_ORDER_STATUSES,
+  getRevenueSummary,
+  orderCountsAsSold,
+} from '../payment/payment.metrics';
 import {
   batchStatusSchema,
   createBatchSchema,
@@ -43,6 +49,7 @@ export interface BatchResponse {
   operatorName: string;
   operatorEmail: string;
   farmName: string;
+  displayGroup?: 'homepage' | 'harvest';
   createdAt: string | null;
 }
 
@@ -65,6 +72,7 @@ interface BatchRecord {
   operatorName: string;
   operatorEmail: string;
   farmName: string;
+  displayGroup?: 'homepage' | 'harvest';
   createdAt?: Date;
 }
 
@@ -124,6 +132,7 @@ function toResponse(record: BatchRecord | BatchDocument): BatchResponse {
     operatorName: batch.operatorName,
     operatorEmail: batch.operatorEmail,
     farmName: batch.farmName,
+    displayGroup: batch.displayGroup,
     createdAt: batch.createdAt ? batch.createdAt.toISOString() : null,
   };
 }
@@ -142,6 +151,7 @@ function buildPublicFilter(query: BatchListQuery): Record<string, unknown> {
   if (query.category) filter.category = query.category;
   if (query.district) filter.district = query.district;
   if (query.available === 'true') filter.availableKg = { $gt: 0 };
+  if (query.group) filter.displayGroup = query.group;
 
   return filter;
 }
@@ -277,8 +287,8 @@ export async function getSoldKg(batchId: string | Types.ObjectId): Promise<numbe
     .collection<OrderRecord>('orders')
     .find({
       batchId: objectId,
-      status: { $in: [ORDER_STATUSES.confirmed, ORDER_STATUSES.dispatched, ORDER_STATUSES.delivered] },
-      paymentStatus: { $in: [PAYMENT_STATUSES.paid, PAYMENT_STATUSES.refundPending] },
+      status: { $in: [...SOLD_ORDER_STATUSES] },
+      paymentStatus: { $in: [...ACTIVE_SALE_PAYMENT_STATUSES] },
     })
     .project({ quantityKg: 1 })
     .toArray();
@@ -306,6 +316,7 @@ export async function createOperatorBatch(
     cropName: crop.name,
     category: crop.category,
     availableKg: parsed.totalKg,
+    displayGroup: DISPLAY_GROUPS.homepage,
     status: BATCH_STATUSES.open,
     ...identity,
   })) as BatchDocument;
@@ -365,18 +376,39 @@ export async function updateOperatorBatch(
     if (nextTotalKg < soldKg) {
       throw ApiError.conflict('Total kg cannot be lower than the kg already sold.');
     }
+    // availableKg already reflects sold AND reserved stock. Derive from the batch's own
+    // decremented amount so a concurrent reservation cannot be clobbered by this edit.
+    const alreadyCommittedKg = Math.max(0, batch.totalKg - batch.availableKg);
+    const nextAvailableKg = nextTotalKg - alreadyCommittedKg;
+    if (nextAvailableKg < 0) {
+      throw ApiError.conflict('Total kg cannot be lower than the kg already reserved or sold.');
+    }
     update.totalKg = nextTotalKg;
-    update.availableKg = nextTotalKg - soldKg;
+    update.availableKg = nextAvailableKg;
   }
 
-  const updated = await BatchModel.findByIdAndUpdate<BatchDocument | null>(
-    batchId,
+  // CAS on status (and on availableKg when stock is edited): a concurrent cancellation or
+  // reservation must not be overwritten by this update.
+  const filter: Record<string, unknown> = { _id: batchId, status: BATCH_STATUSES.open };
+  if (parsed.totalKg !== undefined) {
+    filter.availableKg = batch.availableKg;
+  }
+
+  const updated = await BatchModel.findOneAndUpdate<BatchDocument | null>(
+    filter,
     { $set: update },
     { new: true, runValidators: true },
   );
 
   if (!updated) {
-    throw ApiError.notFound('Batch not found.');
+    const current = await BatchModel.findById<BatchDocument | null>(batchId);
+    if (!current) {
+      throw ApiError.notFound('Batch not found.');
+    }
+    if (current.status !== BATCH_STATUSES.open) {
+      throw ApiError.conflict('Batch is no longer open for editing. Please refresh and retry.');
+    }
+    throw ApiError.conflict('Batch stock changed concurrently. Please refresh and retry.');
   }
   return toResponse(updated);
 }
@@ -460,6 +492,77 @@ function assertAllowedTransition(current: string, next: string): void {
   }
 }
 
+// Cancels the orders of a batch that is being cancelled and keeps their inventory
+// reservation markers consistent with what the batch actually reserved:
+// - pending reservation that already took stock -> 'reserved'
+// - pending reservation that never took stock      -> 'released'
+// - every other (legacy/finalized) marker is left untouched.
+export async function cancelOrdersForCancelledBatch(
+  batchId: Types.ObjectId,
+  reservedOrderIds: Types.ObjectId[],
+  session?: mongoose.ClientSession,
+): Promise<void> {
+  const options = session ? { session } : undefined;
+  const reserved = reservedOrderIds ?? [];
+
+  // Unpaid orders have no captured money: cancel them without inventing a refund.
+  await OrderModel.updateMany(
+    { batchId, status: ORDER_STATUSES.confirmed, paymentStatus: PAYMENT_STATUSES.unpaid },
+    { $set: { status: ORDER_STATUSES.cancelled } },
+    options,
+  );
+
+  // A pending reservation that already took stock keeps the reservation marker.
+  await OrderModel.updateMany(
+    { batchId, status: ORDER_STATUSES.confirmed, paymentStatus: PAYMENT_STATUSES.paid, stockReservationState: 'pending', _id: { $in: reserved } },
+    {
+      $set: {
+        status: ORDER_STATUSES.cancelled,
+        paymentStatus: PAYMENT_STATUSES.refundPending,
+        stockReservationState: 'reserved',
+      },
+    },
+    options,
+  );
+
+  // A pending reservation that never took stock is released.
+  await OrderModel.updateMany(
+    { batchId, status: ORDER_STATUSES.confirmed, paymentStatus: PAYMENT_STATUSES.paid, stockReservationState: 'pending', _id: { $nin: reserved } },
+    {
+      $set: {
+        status: ORDER_STATUSES.cancelled,
+        paymentStatus: PAYMENT_STATUSES.refundPending,
+        stockReservationState: 'released',
+      },
+    },
+    options,
+  );
+
+  // Captured money still needs a refund; stock stays reserved until the refund completes.
+  await OrderModel.updateMany(
+    { batchId, status: ORDER_STATUSES.confirmed, paymentStatus: PAYMENT_STATUSES.paid },
+    { $set: { status: ORDER_STATUSES.cancelled, paymentStatus: PAYMENT_STATUSES.refundPending } },
+    options,
+  );
+
+  // Orders that already have a refund outcome keep it.
+  await OrderModel.updateMany(
+    { batchId, status: ORDER_STATUSES.confirmed, paymentStatus: { $in: [PAYMENT_STATUSES.refundPending, PAYMENT_STATUSES.refunded] } },
+    { $set: { status: ORDER_STATUSES.cancelled } },
+    options,
+  );
+}
+
+async function getReservedOrderIds(
+  batchId: Types.ObjectId,
+  session?: mongoose.ClientSession,
+): Promise<Types.ObjectId[]> {
+  const query = BatchModel.findById(batchId).select({ reservedOrderIds: 1 });
+  if (session) query.session(session);
+  const batch = (await query.lean()) as { reservedOrderIds?: Types.ObjectId[] } | null;
+  return batch?.reservedOrderIds ?? [];
+}
+
 async function runStatusTransition(
   batchId: Types.ObjectId,
   currentStatus: string,
@@ -470,22 +573,20 @@ async function runStatusTransition(
     await session.withTransaction(async () => {
       if (currentStatus === BATCH_STATUSES.open && nextStatus === BATCH_STATUSES.dispatched) {
         await OrderModel.updateMany(
-          { batchId, status: ORDER_STATUSES.confirmed },
+          { batchId, status: ORDER_STATUSES.confirmed, paymentStatus: { $nin: [PAYMENT_STATUSES.refundPending, PAYMENT_STATUSES.refunded] } },
           { $set: { status: ORDER_STATUSES.dispatched } },
           { session },
         );
       } else if (currentStatus === BATCH_STATUSES.dispatched && nextStatus === BATCH_STATUSES.delivered) {
         await OrderModel.updateMany(
-          { batchId, status: ORDER_STATUSES.dispatched },
+          { batchId, status: ORDER_STATUSES.dispatched, paymentStatus: { $nin: [PAYMENT_STATUSES.refundPending, PAYMENT_STATUSES.refunded] } },
           { $set: { status: ORDER_STATUSES.delivered } },
           { session },
         );
       } else if (currentStatus === BATCH_STATUSES.open && nextStatus === BATCH_STATUSES.cancelled) {
-        await OrderModel.updateMany(
-          { batchId, status: ORDER_STATUSES.confirmed },
-          { $set: { status: ORDER_STATUSES.cancelled, paymentStatus: PAYMENT_STATUSES.refundPending } },
-          { session },
-        );
+        // Re-read inside the transaction so the reservation partition is not based on a stale snapshot.
+        const reservedOrderIds = await getReservedOrderIds(batchId, session);
+        await cancelOrdersForCancelledBatch(batchId, reservedOrderIds, session);
       }
 
       const updated = await BatchModel.updateOne(
@@ -508,18 +609,16 @@ async function runStatusTransition(
     if (currentStatus === BATCH_STATUSES.open && nextStatus === BATCH_STATUSES.dispatched) {
       const batchResult = await BatchModel.updateOne({ _id: batchId, status: currentStatus }, { $set: { status: nextStatus } });
       if (batchResult.matchedCount === 0) throw ApiError.conflict('Batch status changed before the update could be completed. Please retry.');
-      await OrderModel.updateMany({ batchId, status: ORDER_STATUSES.confirmed }, { $set: { status: ORDER_STATUSES.dispatched } });
+      await OrderModel.updateMany({ batchId, status: ORDER_STATUSES.confirmed, paymentStatus: { $nin: [PAYMENT_STATUSES.refundPending, PAYMENT_STATUSES.refunded] } }, { $set: { status: ORDER_STATUSES.dispatched } });
     } else if (currentStatus === BATCH_STATUSES.dispatched && nextStatus === BATCH_STATUSES.delivered) {
       const batchResult = await BatchModel.updateOne({ _id: batchId, status: currentStatus }, { $set: { status: nextStatus } });
       if (batchResult.matchedCount === 0) throw ApiError.conflict('Batch status changed before the update could be completed. Please retry.');
-      await OrderModel.updateMany({ batchId, status: ORDER_STATUSES.dispatched }, { $set: { status: ORDER_STATUSES.delivered } });
+      await OrderModel.updateMany({ batchId, status: ORDER_STATUSES.dispatched, paymentStatus: { $nin: [PAYMENT_STATUSES.refundPending, PAYMENT_STATUSES.refunded] } }, { $set: { status: ORDER_STATUSES.delivered } });
     } else if (currentStatus === BATCH_STATUSES.open && nextStatus === BATCH_STATUSES.cancelled) {
       const batchResult = await BatchModel.updateOne({ _id: batchId, status: currentStatus }, { $set: { status: nextStatus } });
       if (batchResult.matchedCount === 0) throw ApiError.conflict('Batch status changed before the update could be completed. Please retry.');
-      await OrderModel.updateMany(
-        { batchId, status: ORDER_STATUSES.confirmed },
-        { $set: { status: ORDER_STATUSES.cancelled, paymentStatus: PAYMENT_STATUSES.refundPending } },
-      );
+      const reservedOrderIds = await getReservedOrderIds(batchId);
+      await cancelOrdersForCancelledBatch(batchId, reservedOrderIds);
     }
   } finally {
     await session.endSession();
@@ -531,6 +630,7 @@ export interface BatchOrderSummary {
   totalKgSold: number;
   kgLeft: number;
   revenueBdt: number;
+  netRevenueBdt: number;
 }
 
 export interface BatchOrderBuyerRow {
@@ -553,25 +653,21 @@ export interface BatchOrdersResult {
 }
 
 export async function getOperatorBatchOrders(authUser: AuthUser, rawBatchId: string): Promise<BatchOrdersResult> {
+  assertVerifiedOperator(authUser);
   const { batch, batchId } = await getOwnedBatch(authUser, rawBatchId);
 
   const orders = await OrderModel.find({ batchId })
     .sort({ createdAt: -1, _id: -1 })
     .lean<Array<Record<string, unknown>>>();
 
-  const soldStatuses = new Set<string>([ORDER_STATUSES.confirmed, ORDER_STATUSES.dispatched, ORDER_STATUSES.delivered]);
   let totalKgSold = 0;
   for (const order of orders) {
-    if (order.paymentStatus === PAYMENT_STATUSES.paid && typeof order.status === 'string' && soldStatuses.has(order.status)) {
+    if (orderCountsAsSold({ status: order.status, paymentStatus: order.paymentStatus })) {
       totalKgSold += typeof order.quantityKg === 'number' ? order.quantityKg : 0;
     }
   }
 
-  const revenueAgg = await PaymentModel.aggregate<{ revenueBdt: number }>([
-    { $match: { batchId, status: { $eq: 'VALID' } } },
-    { $group: { _id: null, revenueBdt: { $sum: '$amount' } } },
-  ]);
-  const revenueBdt = revenueAgg[0]?.revenueBdt ?? 0;
+  const revenue = await getRevenueSummary({ batchId });
 
   const rows: BatchOrderBuyerRow[] = orders.map((order) => ({
     id: String(order._id),
@@ -592,7 +688,8 @@ export async function getOperatorBatchOrders(authUser: AuthUser, rawBatchId: str
       totalOrders: orders.length,
       totalKgSold,
       kgLeft: batch.availableKg,
-      revenueBdt,
+      revenueBdt: revenue.grossRevenueBdt,
+      netRevenueBdt: revenue.netRevenueBdt,
     },
     orders: rows,
   };
@@ -611,6 +708,20 @@ export async function changeOperatorBatchStatus(
 
   const { batch, batchId } = await getOwnedBatch(authUser, rawBatchId);
   const nextStatus = parsed.data.status;
+
+  // Retry-idempotent cancellation: a previous attempt may have cancelled the batch
+  // but crashed before reconciling its orders. Re-run reconciliation instead of
+  // failing on the terminal 'cancelled' state.
+  if (batch.status === BATCH_STATUSES.cancelled && nextStatus === BATCH_STATUSES.cancelled) {
+    const reservedOrderIds = await getReservedOrderIds(batchId);
+    await cancelOrdersForCancelledBatch(batchId, reservedOrderIds);
+    const reconciled = await BatchModel.findById<BatchDocument | null>(batchId);
+    if (!reconciled) {
+      throw ApiError.notFound('Batch not found.');
+    }
+    return toResponse(reconciled);
+  }
+
   assertAllowedTransition(batch.status, nextStatus);
 
   await runStatusTransition(batchId, batch.status, nextStatus);
@@ -621,3 +732,4 @@ export async function changeOperatorBatchStatus(
   }
   return toResponse(updated);
 }
+

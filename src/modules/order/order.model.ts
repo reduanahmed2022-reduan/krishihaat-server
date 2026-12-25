@@ -10,6 +10,84 @@ import {
 import { ORDER_STATUSES, PAYMENT_STATUSES } from '../../config/constants';
 import { DISTRICTS } from '../../utils/districts';
 
+const refundAuditSchema = new Schema(
+  {
+    status: {
+      type: String,
+      required: true,
+      enum: { values: ['processing', 'completed'], message: 'Invalid refund audit status' },
+    },
+    amount: {
+      type: Number,
+      required: true,
+      min: [0, 'Refund amount cannot be negative'],
+    },
+    currency: {
+      type: String,
+      required: true,
+      enum: { values: ['BDT'], message: 'Refunds are only supported in BDT' },
+      default: 'BDT',
+    },
+    reference: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    completedBy: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    startedAt: {
+      type: Date,
+      required: true,
+    },
+    completedAt: {
+      type: Date,
+    },
+    // Snapshot used to recover the stock outcome if the process crashes between
+    // releasing the reservation and writing the completion audit.
+    reservationStateAtClaim: {
+      type: String,
+      required: true,
+      enum: { values: ['pending', 'reserved', 'released', 'none'], message: 'Invalid reservation snapshot' },
+    },
+    stockDisposition: {
+      type: String,
+      required: true,
+      enum: { values: ['pending', 'restored', 'retained', 'not_reserved'], message: 'Invalid refund stock disposition' },
+      default: 'pending',
+    },
+    stockRestoredKg: {
+      type: Number,
+      required: true,
+      min: [0, 'Restored kg cannot be negative'],
+      default: 0,
+    },
+  },
+  { _id: false },
+);
+
+// Durable record for VALID payments flagged as risky by the gateway. The order is
+// never marked paid from this record; an admin must review it.
+const paymentReviewSchema = new Schema(
+  {
+    status: {
+      type: String,
+      required: true,
+      enum: { values: ['pending'], message: 'Invalid payment review status' },
+    },
+    tranId: { type: String, required: true, trim: true },
+    valId: { type: String, required: true, trim: true },
+    amount: { type: Number, required: true, min: 0 },
+    currency: { type: String, required: true, default: 'BDT' },
+    riskLevel: { type: String, trim: true, default: '' },
+    riskTitle: { type: String, trim: true, default: '' },
+    recordedAt: { type: Date, required: true },
+  },
+  { _id: false },
+);
+
 const orderSchema = new Schema(
   {
     batchId: {
@@ -128,10 +206,41 @@ const orderSchema = new Schema(
       unique: true,
       index: true,
     },
+    // Inventory reservation protocol (Phase C). Undefined for legacy orders.
+    // 'pending' = payment claimed but stock reservation not confirmed.
+    // 'reserved' = stock decremented/reserved exactly once for this order.
+    // 'released' = no stock reserved (insufficient stock/refund path).
+    stockReservationState: {
+      type: String,
+      enum: {
+        values: ['pending', 'reserved', 'released'],
+        message: 'Invalid stock reservation state',
+      },
+    },
+    // Immutable audit record written only when an admin completes a manual refund.
+    refund: {
+      type: refundAuditSchema,
+      default: undefined,
+    },
+    // Durable review record for risky VALID gateway responses.
+    paymentReview: {
+      type: paymentReviewSchema,
+      default: undefined,
+    },
   },
   {
     timestamps: { createdAt: true, updatedAt: false },
     versionKey: false,
+  },
+);
+
+// One external refund reference may only be recorded once across all orders.
+orderSchema.index(
+  { 'refund.reference': 1 },
+  {
+    name: 'uniq_refund_reference',
+    unique: true,
+    partialFilterExpression: { 'refund.reference': { $exists: true } },
   },
 );
 
