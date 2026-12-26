@@ -6,16 +6,19 @@ Backend API for **KrishiHaat** — a farm-to-home harvest pre-order platform con
 
 KrishiHaat is a full-stack, role-based marketplace where verified farmer groups publish upcoming harvest batches, buyers pre-order by quantity (kg), and payments are processed through SSLCommerz. The backend provides REST APIs for authentication integration, crop/batch/order management, payment verification, AI assistance, and role-based dashboards.
 
-- **Student Live URL:** PENDING — Student deployment not completed.
+- **Student Live URL:** https://krishihaat-server-u2we.onrender.com
 - **Instructor Demo:** https://krishihaat.vercel.app (instructor demo project, not this student's deployment)
 - **Client Repository:** https://github.com/reduanahmed2022-reduan/krishihaat-client
 - **Server Repository:** https://github.com/reduanahmed2022-reduan/krishihaat-server
 
 ## Admin Demo Credentials (Submission)
 
-- **Admin Login URL:** PENDING
-- **Admin Email:** PENDING — Dedicated demo account required
-- **Admin Password:** PENDING — Configure securely after deployment
+- **Admin Login URL:** https://krishihaat-client-six.vercel.app/login
+- **Admin Email:** admin@krishihaat.test
+- **Admin Password:** Admin@12345
+- **Live API:** https://krishihaat-server-u2we.onrender.com
+-  **Live site:** https://krishihaat-client-six.vercel.app
+ 
 
 No real production admin credentials, passwords, tokens, or secrets are documented here.
 
