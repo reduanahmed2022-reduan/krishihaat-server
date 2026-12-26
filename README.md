@@ -10,6 +10,10 @@ KrishiHaat is a full-stack, role-based marketplace where verified farmer groups 
 - **Live API:** https://krishihaat-server-u2we.onrender.com
 - **Client Repository:** https://github.com/reduanahmed2022-reduan/krishihaat-client
 - **Server Repository:** https://github.com/reduanahmed2022-reduan/krishihaat-server
+ 
+- **Note:** The API is hosted on Render free tier. If the site has
+been idle, the first load may take up to about a minute while
+the server wakes up. Please wait and refresh once.
 
 ## Admin Demo Credentials (Submission)
 
