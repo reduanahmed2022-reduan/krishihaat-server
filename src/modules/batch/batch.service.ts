@@ -47,7 +47,7 @@ export interface BatchResponse {
   deliveryCharge: number;
   status: string;
   operatorName: string;
-  operatorEmail: string;
+  operatorEmail?: string;
   farmName: string;
   displayGroup?: 'homepage' | 'harvest';
   createdAt: string | null;
@@ -109,7 +109,7 @@ function getDb() {
   return db;
 }
 
-function toResponse(record: BatchRecord | BatchDocument): BatchResponse {
+function toResponse(record: BatchRecord | BatchDocument, options?: { includeOperatorEmail?: boolean }): BatchResponse {
   const batch =
     'toObject' in record ? (record.toObject() as unknown as BatchRecord) : record;
 
@@ -130,7 +130,7 @@ function toResponse(record: BatchRecord | BatchDocument): BatchResponse {
     deliveryCharge: batch.deliveryCharge,
     status: batch.status,
     operatorName: batch.operatorName,
-    operatorEmail: batch.operatorEmail,
+    ...(options?.includeOperatorEmail ? { operatorEmail: batch.operatorEmail } : {}),
     farmName: batch.farmName,
     displayGroup: batch.displayGroup,
     createdAt: batch.createdAt ? batch.createdAt.toISOString() : null,
@@ -185,7 +185,7 @@ export async function listPublicBatches(query: BatchListQuery): Promise<BatchLis
   ]);
 
   return {
-    data: records.map(toResponse),
+    data: records.map((record) => toResponse(record)),
     total,
     page: query.page,
     limit: query.limit,
@@ -326,14 +326,14 @@ export async function createOperatorBatch(
     ...identity,
   })) as BatchDocument;
 
-  return toResponse(created);
+  return toResponse(created, { includeOperatorEmail: true });
 }
 
 export async function listMyBatches(authUser: AuthUser): Promise<BatchResponse[]> {
   const records = await BatchModel.find({ operatorEmail: authUser.email.toLowerCase() })
     .sort({ createdAt: -1, _id: -1 })
     .lean<BatchRecord[]>();
-  return records.map(toResponse);
+  return records.map((record) => toResponse(record, { includeOperatorEmail: true }));
 }
 
 async function getOwnedBatch(authUser: AuthUser, rawBatchId: string): Promise<{ batch: BatchDocument; batchId: Types.ObjectId }> {
@@ -415,7 +415,7 @@ export async function updateOperatorBatch(
     }
     throw ApiError.conflict('Batch stock changed concurrently. Please refresh and retry.');
   }
-  return toResponse(updated);
+  return toResponse(updated, { includeOperatorEmail: true });
 }
 
 export async function checkBatchDeleteEligibility(
@@ -688,7 +688,7 @@ export async function getOperatorBatchOrders(authUser: AuthUser, rawBatchId: str
   }));
 
   return {
-    batch: toResponse(batch),
+    batch: toResponse(batch, { includeOperatorEmail: true }),
     summary: {
       totalOrders: orders.length,
       totalKgSold,
@@ -724,7 +724,7 @@ export async function changeOperatorBatchStatus(
     if (!reconciled) {
       throw ApiError.notFound('Batch not found.');
     }
-    return toResponse(reconciled);
+    return toResponse(reconciled, { includeOperatorEmail: true });
   }
 
   assertAllowedTransition(batch.status, nextStatus);
@@ -735,6 +735,6 @@ export async function changeOperatorBatchStatus(
   if (!updated) {
     throw ApiError.notFound('Batch not found.');
   }
-  return toResponse(updated);
+  return toResponse(updated, { includeOperatorEmail: true });
 }
 
