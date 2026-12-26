@@ -5,6 +5,7 @@ import { jwt } from 'better-auth/plugins';
 import mongoose from 'mongoose';
 
 import { env } from './env';
+import { DISTRICTS } from '../utils/districts';
 import {
   parseTrustedOrigins,
   resolveAuthCookiePolicy,
@@ -60,6 +61,7 @@ export function buildAuth() {
     emailAndPassword: {
       enabled: true,
       autoSignIn: true,
+      minPasswordLength: 6,
     },
     socialProviders: googleProvider ? { google: googleProvider } : {},
     user: {
@@ -114,8 +116,15 @@ export function buildAuth() {
 
             const isEmailSignup = context?.path === '/sign-up/email';
             if (isEmailSignup) {
-              // Phone, district, and address are optional per additionalFields config
-              // Only validate farmName for operator role
+              if (!phone) {
+                throw new Error('Phone number is required.');
+              }
+              if (!district) {
+                throw new Error('District is required.');
+              }
+              if (!DISTRICTS.includes(district as (typeof DISTRICTS)[number])) {
+                throw new Error('Select a valid district.');
+              }
               if (role === 'operator' && !farmName) {
                 throw new Error('Farm name is required for operator registration.');
               }
@@ -150,14 +159,32 @@ export function buildAuth() {
       before: createAuthMiddleware(async (ctx) => {
         if (ctx.path !== '/sign-up/email') return undefined;
 
-        const password = (ctx.body as Record<string, unknown> | undefined)?.password;
-        if (typeof password !== 'string') return undefined;
+        const body = (ctx.body as Record<string, unknown> | undefined) ?? {};
+        const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
+        const district = typeof body.district === 'string' ? body.district.trim() : '';
+        const role = normalizeSignupRole(body.role);
+        const farmName = typeof body.farmName === 'string' ? body.farmName.trim() : '';
+        const password = body.password;
 
-        if (!/[A-Z]/.test(password) || !/[a-z]/.test(password)) {
+        if (!phone) {
+          return ctx.json({ success: false, message: 'Phone number is required.' }, { status: 400 });
+        }
+        if (!district) {
+          return ctx.json({ success: false, message: 'District is required.' }, { status: 400 });
+        }
+        if (!DISTRICTS.includes(district as (typeof DISTRICTS)[number])) {
+          return ctx.json({ success: false, message: 'Select a valid district.' }, { status: 400 });
+        }
+        if (role === 'operator' && !farmName) {
+          return ctx.json({ success: false, message: 'Farm name is required for operator registration.' }, { status: 400 });
+        }
+
+        if (typeof password !== 'string') return undefined;
+        if (password.length < 6 || !/[A-Z]/.test(password) || !/[a-z]/.test(password)) {
           return ctx.json(
             {
               success: false,
-              message: 'Password must contain at least one uppercase letter and one lowercase letter.',
+              message: 'Password must be at least 6 characters and include one uppercase and one lowercase letter.',
             },
             { status: 400 },
           );

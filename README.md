@@ -6,7 +6,8 @@ Backend API for **KrishiHaat** — a farm-to-home harvest pre-order platform con
 
 KrishiHaat is a full-stack, role-based marketplace where verified farmer groups publish upcoming harvest batches, buyers pre-order by quantity (kg), and payments are processed through SSLCommerz. The backend provides REST APIs for authentication integration, crop/batch/order management, payment verification, AI assistance, and role-based dashboards.
 
-- **Student Live URL:** https://krishihaat-server-u2we.onrender.com
+- **Live Client:** https://krishihaat-client-six.vercel.app
+- **Live API:** https://krishihaat-server-u2we.onrender.com
 - **Client Repository:** https://github.com/reduanahmed2022-reduan/krishihaat-client
 - **Server Repository:** https://github.com/reduanahmed2022-reduan/krishihaat-server
 
@@ -15,11 +16,8 @@ KrishiHaat is a full-stack, role-based marketplace where verified farmer groups 
 - **Admin Login URL:** https://krishihaat-client-six.vercel.app/login
 - **Admin Email:** admin@krishihaat.test
 - **Admin Password:** Admin@12345
-- **Live API:** https://krishihaat-server-u2we.onrender.com
--  **Live site:** https://krishihaat-client-six.vercel.app
- 
 
-No real production admin credentials, passwords, tokens, or secrets are documented here.
+This is a dedicated demo admin account for evaluation only.
 
 ## Technology Stack
 
@@ -71,7 +69,7 @@ src/
 - Health endpoint for deployment checks
 - Responsive frontend support via API design (frontend is a separate Next.js app)
 
-**Note:** External integrations (Google OAuth, SSLCommerz sandbox/live gateway, Gemini API, MongoDB deployment) require correct credentials/configuration. Real SSLCommerz sandbox end-to-end payment flow is not claimed as verified in this workspace (see Known Limitations).
+**Note:** External integrations (Google OAuth, SSLCommerz gateway, Gemini API, MongoDB deployment) require correct credentials/configuration. SSLCommerz sandbox payment flow was tested successfully.
 
 ## API Documentation (Actual Routes)
 
@@ -279,7 +277,7 @@ The application uses Mongoose models/collections for domain data (users/crops/ba
 5. Server validates transaction (val_id/tran_id/amount/currency) before confirming payment/order state.
 6. Payment/order records are updated with idempotent/safe handling for duplicate callbacks.
 
-**Important:** Real SSLCommerz sandbox end-to-end payment flow is **not verified** in this workspace because sandbox credentials were not configured.
+**Important:** SSLCommerz sandbox payment flow was tested successfully (sandbox end-to-end).
 
 ## Gemini AI Configuration
 
@@ -288,9 +286,7 @@ The application uses Mongoose models/collections for domain data (users/crops/ba
 - Client calls server endpoint `POST /api/ai/harvest-assistant`; client never calls Gemini directly.
 - Do not expose Gemini keys in frontend env vars.
 
-## Deployment Instructions (Student Deployment Pending)
-
-Student deployment has not been completed. If deploying:
+## Deployment Instructions
 
 1. Deploy backend to a Node-compatible host (e.g., Render/Railway/Fly/VM).
 2. Provision MongoDB (e.g., Atlas) and set `MONGODB_URI`.
@@ -303,14 +299,14 @@ Student deployment has not been completed. If deploying:
 
 ## Known Limitations / Unverified Items
 
-- **Student Live URL:** PENDING — Student deployment not completed.
-- **Admin demo credentials (student submission):** PENDING.
-- Real SSLCommerz sandbox end-to-end flow is **UNTESTED/BLOCKED** in this workspace (SSLCommerz sandbox credentials not configured).
+- **Live Client:** https://krishihaat-client-six.vercel.app
+- **Live API:** https://krishihaat-server-u2we.onrender.com
+- SSLCommerz sandbox payment flow was tested successfully.
 - Google sign-in requires valid Google OAuth credentials and correct redirect/origin setup.
 - Gemini requires valid API key/model and quota; behavior depends on external API availability.
 - The integration test `tests/payment.reservation.integration.test.mjs` requires an isolated MongoDB database named `krishihaat_sandbox`. It has not been successfully executed because the required isolated database URI was unavailable.
 - Do not claim all tests passed. (Latest local verification reported: 218 passed / 1 not executed for the sandbox-only integration test.)
-- Deployed production behavior (CORS, callback reachability, private-route reload, real SSLCommerz flow) is externally unverified until student deployment is completed.
+- Deployed production behavior (CORS, callback reachability, private-route reload) should be verified after deployment.
 
 ## Seeded Image Sources / Licence
 

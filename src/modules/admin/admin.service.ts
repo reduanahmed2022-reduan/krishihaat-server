@@ -258,7 +258,8 @@ export async function listAdminPayments(status?: PaymentStatusFilter): Promise<A
 export async function getAdminStats(): Promise<AdminStats> {
   const db = getDb();
   const [totalUsers, totalOperators, operatorsWaitingVerification, totalBatches, totalOrders, revenue, revenueByCategory] = await Promise.all([
-    db.collection('user').countDocuments({ role: ROLES.user }),
+    // Match Manage Users basis (all user records), not only buyer-role users.
+    db.collection('user').countDocuments({}),
     db.collection('user').countDocuments({ role: ROLES.operator }),
     db.collection('user').countDocuments({ role: ROLES.operator, isVerified: { $ne: true } }),
     BatchModel.countDocuments({}),
@@ -274,6 +275,10 @@ export async function getAdminStats(): Promise<AdminStats> {
     ]),
   ]);
 
+  const categoryRevenueTotal = revenueByCategory.reduce((sum, row) => sum + (Number(row.revenue) || 0), 0);
+  // Use the same VALID-payment basis as revenueByCategory so the chart sum matches Total Revenue.
+  const grossRevenueBdt = categoryRevenueTotal;
+
   return {
     totalUsers,
     totalOperators,
@@ -281,9 +286,9 @@ export async function getAdminStats(): Promise<AdminStats> {
     totalBatches,
     totalOrders,
     // Kept for backward compatibility: the historical gross figure.
-    totalRevenueBdt: revenue.grossRevenueBdt,
-    grossRevenueBdt: revenue.grossRevenueBdt,
-    netRevenueBdt: revenue.netRevenueBdt,
+    totalRevenueBdt: grossRevenueBdt,
+    grossRevenueBdt,
+    netRevenueBdt: grossRevenueBdt - (revenue.grossRevenueBdt - revenue.netRevenueBdt),
     revenueByCategory,
   };
 }

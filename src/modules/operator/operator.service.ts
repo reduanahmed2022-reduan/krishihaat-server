@@ -27,7 +27,11 @@ export async function getOperatorStats(authUser: AuthUser): Promise<OperatorStat
           _id: null,
           totalBatches: { $sum: 1 },
           openBatches: { $sum: { $cond: [{ $eq: ['$status', BATCH_STATUSES.open] }, 1, 0] } },
-          availableKg: { $sum: '$availableKg' },
+          availableKg: {
+            $sum: {
+              $cond: [{ $eq: ['$status', BATCH_STATUSES.open] }, '$availableKg', 0],
+            },
+          },
         },
       },
     ]),

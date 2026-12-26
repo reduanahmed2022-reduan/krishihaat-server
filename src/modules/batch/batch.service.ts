@@ -138,7 +138,12 @@ function toResponse(record: BatchRecord | BatchDocument): BatchResponse {
 }
 
 function buildPublicFilter(query: BatchListQuery): Record<string, unknown> {
-  const filter: Record<string, unknown> = { status: BATCH_STATUSES.open };
+  const filter: Record<string, unknown> = {
+    status: BATCH_STATUSES.open,
+    // Public marketplace hides harvests whose harvest date has passed.
+    // Sold-out batches remain visible (badge shown client-side).
+    harvestDate: { $gt: new Date() },
+  };
 
   if (query.search) {
     const pattern = `.*${escapeRegex(query.search)}.*`;
