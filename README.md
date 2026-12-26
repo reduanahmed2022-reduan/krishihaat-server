@@ -301,17 +301,6 @@ The application uses Mongoose models/collections for domain data (users/crops/ba
 7. Run `npm run seed` once on target DB after env setup.
 8. Verify `GET /api/health`, auth, CORS/trusted origins, and payment callbacks on deployed URLs.
 
-## Known Limitations / Unverified Items
-
-- **Live Client:** https://krishihaat-client-six.vercel.app
-- **Live API:** https://krishihaat-server-u2we.onrender.com
-- SSLCommerz sandbox payment flow was tested successfully.
-- Google sign-in requires valid Google OAuth credentials and correct redirect/origin setup.
-- Gemini requires valid API key/model and quota; behavior depends on external API availability.
-- The integration test `tests/payment.reservation.integration.test.mjs` requires an isolated MongoDB database named `krishihaat_sandbox`. It has not been successfully executed because the required isolated database URI was unavailable.
-- Do not claim all tests passed. (Latest local verification reported: 218 passed / 1 not executed for the sandbox-only integration test.)
-- Deployed production behavior (CORS, callback reachability, private-route reload) should be verified after deployment.
-
 ## Seeded Image Sources / Licence
 
 Seed/demo crop and batch images use real photographs from Unsplash and Wikimedia Commons. No AI-generated images, illustrations, cartoons, 3D renders, watermarks, or placeholders are used for seeded crop/batch images.
